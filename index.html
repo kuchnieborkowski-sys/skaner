@@ -1,13 +1,13 @@
 <!DOCTYPE html><html lang="pl"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#2d6cdf">
+<meta name="theme-color" content="#8a5a2b">
 <title>Warsztat</title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="ikona-192.png">
 <link rel="apple-touch-icon" href="ikona-192.png">
 <style>
 /* v10 (2026-12-09): nowy wyglad - karty, pasek tytulu, Model 3D na cala szerokosc */
-:root{--nieb:#2d6cdf;--ciem:#1e4fae;--tlo:#eef1f6;--karta:#fff;--ramka:#d5dbe3;--tekst:#1f2933;--szary:#66727f}
+:root{--nieb:#8a5a2b;--ciem:#6e4520;--tlo:#f3f1ed;--karta:#fff;--ramka:#e2dacf;--tekst:#2e2419;--szary:#7a6b5b}
 *{box-sizing:border-box}
 body{font-family:Segoe UI,Roboto,Arial,sans-serif;margin:0;background:var(--tlo);color:var(--tekst);-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
 header{background:linear-gradient(135deg,var(--nieb),var(--ciem));color:#fff;padding:calc(12px + env(safe-area-inset-top)) 14px 14px;display:flex;align-items:center;gap:10px;box-shadow:0 2px 6px rgba(0,0,0,.15)}
@@ -21,26 +21,26 @@ select,input,button{font-size:16px;padding:9px 10px;border-radius:8px;border:1px
 button{cursor:pointer}button:active{transform:scale(.98)}
 .r{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:6px 0}
 #prj{flex:1;min-width:0;font-weight:600}
-#mod{width:100%;margin-top:8px;padding:13px;font-size:18px;font-weight:700;color:#fff;background:linear-gradient(135deg,#7b4fd6,#5a34b0);border:0;border-radius:10px;display:flex;align-items:center;justify-content:center;gap:10px;box-shadow:0 2px 5px rgba(90,52,176,.35)}
+#mod{width:100%;margin-top:8px;padding:13px;font-size:18px;font-weight:700;color:#fff;background:linear-gradient(135deg,#2f7a3b,#245f2e);border:0;border-radius:10px;display:flex;align-items:center;justify-content:center;gap:10px;box-shadow:0 2px 5px rgba(90,52,176,.35)}
 #mod svg{width:24px;height:24px}
-.tr{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:#e3e8ef;border-radius:10px;padding:4px;margin:0 0 8px}
+.tr{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:#ece6dd;border-radius:10px;padding:4px;margin:0 0 8px}
 .tr button{border:0;background:transparent;font-weight:600;font-size:14px;padding:10px 4px;border-radius:8px;color:var(--szary)}
 .tr button.akt{background:var(--nieb);color:#fff;box-shadow:0 1px 3px rgba(0,0,0,.2)}
-#kod{width:100%;font-size:22px;text-transform:uppercase;text-align:center;letter-spacing:1px;border:2px dashed #aab6c4;background:#f8fafc;-webkit-user-select:text;user-select:text}
+#kod{width:100%;font-size:22px;text-transform:uppercase;text-align:center;letter-spacing:1px;border:2px dashed #c4b5a2;background:#faf8f5;-webkit-user-select:text;user-select:text}
 #kod:focus{outline:none;border-color:var(--nieb);background:#fff}
-#msg{margin:8px 0 0;padding:14px;border-radius:10px;font-size:20px;font-weight:700;text-align:center;background:#f3f5f8;min-height:28px}
+#msg{margin:8px 0 0;padding:14px;border-radius:10px;font-size:20px;font-weight:700;text-align:center;background:#f5f2ed;min-height:28px}
 #msg.ok{background:#d8f3d0;color:#1d5e12}#msg.zle{background:#f8d3d3;color:#8c1d1d}#msg.cz{background:#fde7c2;color:#7a4b00}
 #off{background:#fde7c2;color:#7a4b00;border-radius:8px;padding:7px 10px;font-weight:700;font-size:14px;margin:0 0 10px}
 .opcje{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px}
-.opcje button{font-size:13px;padding:6px 10px;border-radius:16px;background:#f3f5f8}
-.opcje button#ekr{background:#e3edfc;border-color:#b9cff5;color:var(--ciem)}
-.kto{display:flex;justify-content:space-between;align-items:center;margin-top:8px;padding-top:8px;border-top:1px solid #edf0f4;font-size:13px;color:var(--szary)}
+.opcje button{font-size:13px;padding:6px 10px;border-radius:16px;background:#f5f2ed}
+.opcje button#ekr{background:#f1e6d8;border-color:#d9c0a0;color:var(--ciem)}
+.kto{display:flex;justify-content:space-between;align-items:center;margin-top:8px;padding-top:8px;border-top:1px solid #efebe5;font-size:13px;color:var(--szary)}
 .kto button{border:0;background:none;color:var(--nieb);font-size:13px;padding:2px 4px;text-decoration:underline}
 #pods{font-weight:700;font-size:15px;margin:0 0 6px}
-#lista div{display:flex;justify-content:space-between;gap:8px;background:#f8fafc;padding:8px 10px;margin:3px 0;border-radius:8px;font-size:14px;border:1px solid #edf0f4}
+#lista div{display:flex;justify-content:space-between;gap:8px;background:#faf8f5;padding:8px 10px;margin:3px 0;border-radius:8px;font-size:14px;border:1px solid #efebe5}
 #lista div.g{background:#eef6eb;color:#3d5a33;border-color:#dcebd5}#lista h3.gh{font-size:13px;text-transform:uppercase;letter-spacing:.5px;margin:14px 0 4px;color:#2d7a1f}
-#lista div.sz{cursor:pointer}#lista div.sz:active{background:#dbe7fb}
-#hist div{font-size:13px;color:#555;display:flex;justify-content:space-between;gap:6px;padding:4px 0;border-bottom:1px solid #f0f2f5}
+#lista div.sz{cursor:pointer}#lista div.sz:active{background:#f1e6d8}
+#hist div{font-size:13px;color:#555;display:flex;justify-content:space-between;gap:6px;padding:4px 0;border-bottom:1px solid #f2efea}
 #hist button{font-size:12px;padding:2px 8px}
 .m{font-size:12px;color:var(--szary)}
 </style></head><body>
@@ -59,7 +59,7 @@ button{cursor:pointer}button:active{transform:scale(.98)}
 <div class="karta"><h2>Ostatnie skany</h2><div id="hist"></div></div>
 </main><script>
 /* Aplikacja Skaner (GitHub Pages) - ta sama logika co strona /exec?a=skaner, serwer: Apps Script "Postep prac" (Code.gs v13) */
-const WERSJA='11';
+const WERSJA='12';
 const API='https://script.google.com/macros/s/AKfycbx3rfes4TPzaIz99m4GEu_xMnhfukPNU2eg1kH_BOdMscTk97c5U7d12KGwxyijdvUt/exec';
 function api(par){const u=API+'?'+Object.keys(par).map(k=>k+'='+encodeURIComponent(par[k]==null?'':par[k])).join('&');
  return fetch(u,{cache:'no-store'}).then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.json();});}
@@ -236,7 +236,7 @@ zaladujProjekty();pokOff();modInfo();
 /* przycisk Ekran: wlaczone = nie gasnie, wylaczone = gasnie jak zwykle (zapamietane w telefonie) */
 let WL=null,ekr=ls('skan_ekran')!=='0';async function czuwaj(){try{if(ekr&&navigator.wakeLock&&document.visibilityState==='visible'&&!WL){WL=await navigator.wakeLock.request('screen');WL.addEventListener('release',()=>{WL=null;pokEkr();});}}catch(e){}
  $('kto').textContent='Skanuje: '+(kto||'?');pokEkr();}
-function pokEkr(){const b=$('ekr');b.textContent=ekr?'Ekran: nie gaśnie':'Ekran: gaśnie';b.style.background=ekr?'#2d6cdf':'';b.style.color=ekr?'#fff':'';}
+function pokEkr(){const b=$('ekr');b.textContent=ekr?'Ekran: nie gaśnie':'Ekran: gaśnie';b.style.background=ekr?'#8a5a2b':'';b.style.color=ekr?'#fff':'';}
 $('ekr').onclick=async()=>{ekr=!ekr;ls('skan_ekran',ekr?'1':'0');if(!ekr&&WL){try{await WL.release();}catch(e){}WL=null;}await czuwaj();fokus();};
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){czuwaj();odswiez();fokus();}});
 imie();czuwaj();document.addEventListener('click',czuwaj);setInterval(odswiez,60000);fokus();

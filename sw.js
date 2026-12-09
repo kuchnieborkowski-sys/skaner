@@ -1,6 +1,7 @@
 // Skaner - pliki aplikacji w pamieci telefonu, nowsza wersja pobierana w tle.
 // Przy kazdej zmianie zwieksz numer (tu i WERSJA w index.html). Zapytania do serwera (Apps Script) nie sa przechwytywane.
-const WERSJA = 'skaner-v2';
+const WERSJA = 'skaner-v3';
+// v3: strona (index.html) najpierw z sieci (nowa wersja od razu), z pamieci tylko bez internetu
 const PLIKI = ['./', 'index.html', 'manifest.json', 'ikona-192.png', 'ikona-512.png', 'ikona-maskable-512.png'];
 
 self.addEventListener('install', e => {
@@ -13,6 +14,12 @@ self.addEventListener('activate', e => {
 });
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
+  if (e.request.mode === 'navigate' || /\/(index\.html)?$/.test(new URL(e.request.url).pathname)) {
+    e.respondWith(caches.open(WERSJA).then(c => fetch(e.request.url, { cache: 'no-cache' })
+      .then(r => { if (r.ok) c.put('index.html', r.clone()); return r; })
+      .catch(async () => (await c.match('index.html')) || new Response('Brak polaczenia', { status: 503 }))));
+    return;
+  }
   e.respondWith(caches.open(WERSJA).then(async c => {
     const zPamieci = await c.match(e.request, { ignoreSearch: true });
     const zSieci = fetch(e.request.url, { cache: 'no-cache' }).then(r => { if (r.ok) c.put(e.request, r.clone()); return r; }).catch(() => null);

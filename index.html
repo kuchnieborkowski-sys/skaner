@@ -34,8 +34,8 @@ select,input,button{font-size:16px;padding:8px;border-radius:6px;border:1px soli
 <div id="pods"></div><div id="lista"></div>
 <h3 style="font-size:14px;margin:12px 0 2px">Ostatnie skany</h3><div id="hist"></div>
 <script>
-/* Aplikacja Skaner (GitHub Pages) - ta sama logika co strona /exec?a=skaner, serwer: Apps Script "Postep prac" (Code.gs v7) */
-const WERSJA='3';
+/* Aplikacja Skaner (GitHub Pages) - ta sama logika co strona /exec?a=skaner, serwer: Apps Script "Postep prac" (Code.gs v9) */
+const WERSJA='4';
 const API='https://script.google.com/macros/s/AKfycbx3rfes4TPzaIz99m4GEu_xMnhfukPNU2eg1kH_BOdMscTk97c5U7d12KGwxyijdvUt/exec';
 function api(par){const u=API+'?'+Object.keys(par).map(k=>k+'='+encodeURIComponent(par[k]==null?'':par[k])).join('&');
  return fetch(u,{cache:'no-store'}).then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.json();});}
@@ -60,26 +60,80 @@ $('lista').addEventListener('click',e=>{const d=e.target.closest('.sz');if(!d)re
  const t='SZ-'+n;pot={t:t.toUpperCase(),czas:Date.now()};kolejka.push(t);wyslij();});
 function ustTryb(t){tryb=t;ls('skan_tryb',t);$('tZl').classList.toggle('akt',t==='zl');$('tZal').classList.toggle('akt',t==='zal');odswiez();fokus();}
 function fokus(){$('kod').focus();}
-/* ostatni stan z serwera zapamietany w telefonie - pokazywany bez internetu */
-function odswiez(){const p=$('prj').value;if(!p)return;const kl='skan_pods|'+p+'|'+tryb,tr=tryb;
- const zPam=()=>{try{const z=JSON.parse(ls(kl)||'null');if(z&&tr===tryb){pods(z.P);$('pods').textContent+='  (stan z '+gm(z.c)+', bez internetu)';}}catch(e){}};
- if(navigator.onLine===false){zPam();return;}
- api({a:'sstan',p:p,tryb:tr}).then(r=>{if(r.ok){ls(kl,JSON.stringify({P:r.pods,c:Date.now()}));if(tr===tryb)pods(r.pods);}else msg(r.msg,false);}).catch(zPam);}
+/* ===== ZASADY - kopia funkcji serwera (Code.gs: szafki_, podsumowanie_, skan) - lista liczona w telefonie, takze bez internetu ===== */
+const norm_=s=>String(s).toUpperCase().replace(/[^0-9A-Z]/g,''),wl_=v=>!!v&&v[0]==='1';
+function szafki_(P,ST){const g=(t,k)=>ST[t+'\t'+k];const S=P.sz.map(z=>({n:z[0],skl:!!z[1],pl:0,ng:0,br:0}));
+ P.pl.forEach(p=>{const s=S[p[1]],L=P.lb[p[2]][0],k=p[3],b=(g('brak',p[0])||[''])[0];const ib=b==='U'?0:(b?k.indexOf(b):-1);let ok=true;
+  for(let j=0;j<k.length;j++)if(!(wl_(g('plyta',L+'|'+k[j]))&&!(ib>=0&&j>=ib)))ok=false;s.pl++;if(!ok)s.ng++;if(b)s.br++;});
+ S.forEach(s=>{s.zl=wl_(g('szafka',s.n))&&s.ng===0;s.zal=parseInt((g('zal','SZ-'+s.n)||['0'])[0])>0;});return S;}
+function podsumowanie_(P,ST,tryb){const r=podsumowanie0_(P,ST,tryb);const S=szafki_(P,ST),got=[];
+ S.forEach(s=>{if(!s.skl||!(tryb==='zal'?s.zal:s.zl))return;const w=ST[tryb==='zal'?'zal\tSZ-'+s.n:'szafka\t'+s.n];let c='';try{c=w&&w[2]?new Date(w[2]).toISOString():'';}catch(e){}got.push([s.n,c]);});
+ got.sort((a,b)=>a[1]<b[1]?1:a[1]>b[1]?-1:0);r.gotowe=got;return r;}
+function podsumowanie0_(P,ST,tryb){const S=szafki_(P,ST);
+ if(tryb==='zal'){const zn=k=>parseInt((ST['zal\t'+k]||['0'])[0])||0;let d=0,t=0;const lista=[];
+  S.forEach(s=>{if(!s.skl)return;t++;if(s.zal)d++;else lista.push([s.n,'szafka'+(s.zl?'':' (niezlozona)'),'']);});
+  P.zal.forEach(z=>{const v=Math.min(zn(z[0]),z[4]);t+=z[4];d+=v;if(v<z[4])lista.push([z[2],z[1]+' '+z[3],v+'/'+z[4],z[0]]);});
+  return{naglowek:'Zaladunek: '+d+'/'+t,lista:lista};}
+ let d=0,t=0;const lista=[];
+ S.forEach(s=>{if(!s.skl)return;t++;if(s.zl)d++;else lista.push([s.n,s.ng?'niegotowe formatki: '+s.ng+(s.br?' (braki '+s.br+')':''):'gotowa do zlozenia','']);});
+ return{naglowek:'Zlozone szafki: '+d+'/'+t,lista:lista};}
+/* skan liczony w telefonie: zmienia tylko kopie stanu ST; cofnij != null = cos sie zmienilo */
+function skanLok(P,ST,tryb,kod,kto,wymus,czas){
+ const t=String(kod||'').trim().toUpperCase().replace(/^\*+|\*+$/g,'');if(!t)return{ok:false,msg:'Pusty kod'};
+ const alt=/^2[0-9A-F]{8}$/.test(t)?'1'+t.slice(1):t;const S=szafki_(P,ST);
+ const wynik=(ok,m,cof)=>({ok:ok,msg:m,cofnij:cof||null});
+ const ustaw=(rodz,k,v)=>{const stare=(ST[rodz+'\t'+k]||[''])[0];ST[rodz+'\t'+k]=[String(v),kto,czas];return[rodz,k,stare];};
+ let sz=null;const m=t.match(/^SZ-?(.+)$/);
+ if(m)sz=m[1];else for(const c of [t,alt]){if(P.kody[c]){sz=P.kody[c];break;}if(tryb==='zal'&&P.kodk[c]){sz=P.kodk[c];break;}}
+ if(sz==null&&S.some(s=>norm_(s.n)===norm_(t)))sz=t;
+ if(tryb==='zal'){
+  if(sz!=null){const i=S.findIndex(s=>norm_(s.n)===norm_(sz));if(i<0)return wynik(false,'Szafki '+sz+' nie ma w tym projekcie');const s=S[i];
+   if(s.zal)return wynik(true,s.n+' - juz zaladowana');
+   if(!s.zl&&!wymus){const r=wynik(false,s.n+' NIE JEST ZLOZONA - czy dobry tryb? Zeskanuj jeszcze raz, zeby zaladowac');r.potwierdz=true;return r;}
+   return wynik(true,s.n+' zaladowana'+(s.zl?'':' (UWAGA: nie oznaczona jako zlozona)'),ustaw('zal','SZ-'+s.n,'1'));}
+  const z=P.zal.find(z=>z[0]===t||z[0]===alt);if(!z)return wynik(false,'Kod '+t+' - nie ma go w tym projekcie');
+  const v=parseInt((ST['zal\t'+z[0]]||['0'])[0])||0;
+  if(v>=z[4])return wynik(true,z[1]+' '+z[2]+' - juz wszystkie zaladowane ('+v+'/'+z[4]+')');
+  return wynik(true,z[1]+' '+z[2]+' '+z[3]+': '+(v+1)+'/'+z[4],ustaw('zal',z[0],String(v+1)));}
+ if(sz==null)return wynik(false,'Kod '+t+' - to nie etykieta plecow z tego projektu');
+ const i=S.findIndex(s=>norm_(s.n)===norm_(sz));if(i<0)return wynik(false,'Szafki '+sz+' nie ma w tym projekcie');const s=S[i];
+ if(!s.skl)return wynik(false,s.n+' - ta szafka nie ma skladania');
+ if(s.ng)return wynik(false,s.n+' - nie mozna zlozyc: niegotowe formatki '+s.ng+(s.br?' (braki: '+s.br+')':''));
+ if(s.zl)return wynik(true,s.n+' - juz byla zlozona');
+ return wynik(true,s.n+' zlozona',ustaw('szafka',s.n,'1'));}
+/* ===== DANE PROJEKTOW W TELEFONIE: skan_dane|<projekt> = {czas (wersja danych), P, st (stan z serwera), c (kiedy pobrano)} ===== */
+function daneL(p){try{return JSON.parse(ls('skan_dane|'+p)||'null');}catch(e){return null;}}
+/* stan w telefonie = stan z serwera + skany czekajace na wyslanie */
+function stanLok(p){const D=daneL(p);if(!D||!D.P)return null;const ST=Object.assign({},D.st||{});
+ offL().forEach(z=>{if(z.p===p)skanLok(D.P,ST,z.tryb,z.t,z.kto,z.wym,z.czas);});return{D:D,ST:ST};}
+function pokLok(){const p=$('prj').value;if(!p)return false;const L=stanLok(p);if(!L)return false;pods(podsumowanie_(L.D.P,L.ST,tryb));
+ const n=offL().filter(z=>z.p===p).length;if(navigator.onLine===false||n)$('pods').textContent+='  (stan w telefonie'+(L.D.c?', z serwera o '+gm(L.D.c):'')+(n?', + '+n+' niewyslanych':'')+')';return true;}
+function pobierz(p,czas){const D=daneL(p),bez=!!(D&&D.P&&D.czas===czas);
+ return api({a:'dane',p:p,bezP:bez?'1':''}).then(r=>{if(!r.ok)throw new Error(r.msg);ls('skan_dane|'+p,JSON.stringify({czas:czas,P:bez?D.P:r.P,st:r.st,c:Date.now()}));});}
+function czasPrj(p){try{const x=JSON.parse(ls('skan_projekty')||'[]').find(x=>x.p===p);return x?x.czas:'';}catch(e){return '';}}
+function odswiez(){const p=$('prj').value;if(!p)return;const jest=pokLok();
+ if(navigator.onLine===false||offL().length){if(!jest)$('pods').textContent='Brak danych tego projektu w telefonie - polacz sie raz z internetem';return;}
+ pobierz(p,czasPrj(p)).then(()=>{if($('prj').value===p)pokLok();}).catch(()=>{if(!jest)$('pods').textContent='Nie udalo sie pobrac danych projektu';});}
 const d2=n=>String(n).padStart(2,'0');
 function gm(c){const g=new Date(c);return d2(g.getHours())+':'+d2(g.getMinutes());}
 /* PRACA BEZ INTERNETU: skan, ktory nie doszedl do serwera, czeka w telefonie (localStorage skan_offline) i wysyla sie sam */
 function offL(){try{return JSON.parse(ls('skan_offline')||'[]');}catch(e){return [];}}
 function offZ(L){ls('skan_offline',JSON.stringify(L));pokOff();}
 function pokOff(){const n=offL().length,o=$('off');o.hidden=!n;o.textContent='Czeka na wyslanie: '+n+(navigator.onLine===false?' - brak internetu, wysle sie samo':' - wysylam...');}
-function doKolejki(p,t,wym){const L=offL();L.push({p:p,tryb:tryb,t:t,kto:kto,wym:wym,czas:new Date().toISOString()});offZ(L);
- msg('Zapisano w telefonie: '+t+(navigator.onLine===false?' (wysle sie po powrocie internetu)':' (czeka w kolejce, wysylam)'));$('msg').className='cz';pik(true);
- hist(t,{msg:'zapisano w telefonie, czeka na wyslanie'});}
+/* skan bez internetu: najpierw zasady w telefonie (te same co na serwerze); do kolejki tylko to, co cos zmienia */
+function doKolejki(p,t,wym){const czas=new Date().toISOString(),L=stanLok(p);
+ const dodaj=()=>{const K=offL();K.push({p:p,tryb:tryb,t:t,kto:kto,wym:wym,czas:czas});offZ(K);};
+ const kon=navigator.onLine===false?' (w telefonie - wysle sie po powrocie internetu)':' (w telefonie - wysylam)';
+ if(!L){dodaj();msg('Zapisano w telefonie: '+t+kon);$('msg').className='cz';pik(true);hist(t,{msg:'zapisano w telefonie, czeka na wyslanie'});return;}
+ const r=skanLok(L.D.P,L.ST,tryb,t,kto,wym,czas);
+ if(r.potwierdz)pot={t:t.toUpperCase(),czas:Date.now()};
+ if(r.ok&&r.cofnij){dodaj();msg('✓ '+r.msg+kon);$('msg').className='cz';}else msg(r.ok?'✓ '+r.msg:r.msg,r.ok);
+ pik(r.ok);hist(t,{msg:r.msg+(r.ok&&r.cofnij?' (w telefonie)':'')});pokLok();}
 let odrz=0;
 function wyslijOff(){if(zajety||navigator.onLine===false)return;const L=offL();if(!L.length)return;const z=L[0];zajety=true;pokOff();
  api({a:'skan',p:z.p,tryb:z.tryb,kod:z.t,kto:z.kto,wymus:z.wym?'1':'',czas:z.czas}).then(r=>{zajety=false;
   const M=offL();if(M.length&&M[0].czas===z.czas&&M[0].t===z.t)M.shift();offZ(M);
   if(!r.ok)odrz++;hist(z.t+' ('+gm(z.czas)+', z telefonu)',r);
-  if(z.p===$('prj').value&&z.tryb===tryb&&r.pods)pods(r.pods);
   if(!M.length){if(odrz){msg('Wyslano skany z telefonu - ODRZUCONE: '+odrz+' (zobacz Ostatnie skany)',false);pik(false);}else msg('✓ Wyslano wszystkie skany z telefonu',true);odrz=0;odswiez();}
   wyslijOff();wyslij();})
  .catch(()=>{zajety=false;pokOff();wyslij();});}
@@ -97,7 +151,10 @@ function wyslij(){if(zajety||!kolejka.length)return;const t=kolejka.shift(),p=$(
  /* bez internetu albo starsze skany jeszcze czekaja (zachowac kolejnosc) -> do kolejki w telefonie */
  if(navigator.onLine===false||offL().length){doKolejki(p,t,wym);wyslijOff();wyslij();return;}
  zajety=true;msg('... '+t);
- api({a:'skan',p:p,tryb:tryb,kod:t,kto:kto,wymus:wym?'1':''}).then(r=>{zajety=false;if(r.potwierdz)pot={t:t.toUpperCase(),czas:Date.now()};msg(r.ok?'✓ '+r.msg:r.msg,r.ok);pik(r.ok);if(r.pods){pods(r.pods);ls('skan_pods|'+p+'|'+tryb,JSON.stringify({P:r.pods,c:Date.now()}));}hist(t,r);wyslij();})
+ api({a:'skan',p:p,tryb:tryb,kod:t,kto:kto,wymus:wym?'1':''}).then(r=>{zajety=false;if(r.potwierdz)pot={t:t.toUpperCase(),czas:Date.now()};msg(r.ok?'✓ '+r.msg:r.msg,r.ok);pik(r.ok);if(r.pods)pods(r.pods);hist(t,r);
+  /* zmiana zapisana na serwerze - dopisz ja do stanu w telefonie (gdyby zaraz zniknal internet) */
+  if(r.cofnij){const D=daneL(p);if(D&&D.P){D.st=D.st||{};skanLok(D.P,D.st,tryb,t,kto,wym,new Date().toISOString());ls('skan_dane|'+p,JSON.stringify(D));}}
+  wyslij();})
   .catch(e=>{zajety=false;doKolejki(p,t,wym);wyslij();});}
 function przyjmij(){const t=$('kod').value.trim();$('kod').value='';clearTimeout(tim);if(t){kolejka.push(t);wyslij();}}
 $('kod').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key==='Tab'){e.preventDefault();przyjmij();}});
@@ -115,7 +172,11 @@ function pokProjekty(L,bez){const s=$('prj'),zap=s.value||ls('skan_prj');
 function zaladujProjekty(){msg('Laduje projekty...');
  const zPam=()=>{let L=[];try{L=JSON.parse(ls('skan_projekty')||'[]');}catch(e){}if(L.length)pokProjekty(L,true);else msg('Brak internetu i brak zapamietanej listy projektow - polacz sie raz z internetem',false);};
  if(navigator.onLine===false)return zPam();
- api({a:'projekty'}).then(r=>{const L=r.lista||[];ls('skan_projekty',JSON.stringify(L));pokProjekty(L,false);wyslijOff();}).catch(zPam);}
+ api({a:'projekty'}).then(r=>{const L=r.lista||[];ls('skan_projekty',JSON.stringify(L));pokProjekty(L,false);wyslijOff();zapasProjektow(L);}).catch(zPam);}
+/* wszystkie projekty z listy pobierane do telefonu (na wypadek braku internetu); usuniete z listy - kasowane, stare klucze skan_pods - kasowane */
+async function zapasProjektow(L){const jest=new Set(L.map(x=>x.p));
+ try{for(let i=localStorage.length-1;i>=0;i--){const k=localStorage.key(i);if(/^skan_pods\|/.test(k)||(/^skan_dane\|/.test(k)&&!jest.has(k.slice(10))))localStorage.removeItem(k);}}catch(e){}
+ for(const x of L){if(x.p===$('prj').value)continue;const D=daneL(x.p);if(D&&D.czas===x.czas&&Date.now()-D.c<6e5)continue;try{await pobierz(x.p,x.czas);}catch(e){}}}
 zaladujProjekty();pokOff();
 /* przycisk Ekran: wlaczone = nie gasnie, wylaczone = gasnie jak zwykle (zapamietane w telefonie) */
 let WL=null,ekr=ls('skan_ekran')!=='0';async function czuwaj(){try{if(ekr&&navigator.wakeLock&&document.visibilityState==='visible'&&!WL){WL=await navigator.wakeLock.request('screen');WL.addEventListener('release',()=>{WL=null;pokEkr();});}}catch(e){}

@@ -48,7 +48,7 @@ button{cursor:pointer}button:active{transform:scale(.98)}
 <main>
 <div class="karta"><h2>Projekt</h2>
 <div class="r" style="margin:0"><select id="prj"></select><button id="odsw" title="Odśwież">&#8635;</button></div>
-<button id="mod" title="Model 3D projektu (otwiera się w przeglądarce)"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"><path d="M12 2 3 7v10l9 5 9-5V7z"/><path d="M3 7l9 5 9-5M12 12v10"/></svg>Model 3D</button></div>
+<button id="mod" title="Model 3D projektu (zostaje w telefonie)"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"><path d="M12 2 3 7v10l9 5 9-5V7z"/><path d="M3 7l9 5 9-5M12 12v10"/></svg>Model 3D</button><div class="m" id="modInfo" style="margin-top:6px"></div></div>
 <div class="karta"><h2>Skanowanie</h2>
 <div class="tr"><button id="tZl">Złożona szafka</button><button id="tFr">Fronty</button><button id="tZal">Wyjazd na montaż</button></div>
 <input id="kod" inputmode="none" autocomplete="off" placeholder="zeskanuj kod">
@@ -59,7 +59,7 @@ button{cursor:pointer}button:active{transform:scale(.98)}
 <div class="karta"><h2>Ostatnie skany</h2><div id="hist"></div></div>
 </main><script>
 /* Aplikacja Skaner (GitHub Pages) - ta sama logika co strona /exec?a=skaner, serwer: Apps Script "Postep prac" (Code.gs v13) */
-const WERSJA='10';
+const WERSJA='11';
 const API='https://script.google.com/macros/s/AKfycbx3rfes4TPzaIz99m4GEu_xMnhfukPNU2eg1kH_BOdMscTk97c5U7d12KGwxyijdvUt/exec';
 function api(par){const u=API+'?'+Object.keys(par).map(k=>k+'='+encodeURIComponent(par[k]==null?'':par[k])).join('&');
  return fetch(u,{cache:'no-store'}).then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.json();});}
@@ -113,7 +113,8 @@ function podsumowanie0_(P,ST,tryb){const S=szafki_(P,ST);
  return{naglowek:'Zlozone szafki: '+d+'/'+t,lista:lista};}
 /* skan liczony w telefonie: zmienia tylko kopie stanu ST; cofnij != null = cos sie zmienilo */
 function skanLok(P,ST,tryb,kod,kto,wymus,czas){
- const t=String(kod||'').trim().toUpperCase().replace(/^\*+|\*+$/g,'');if(!t)return{ok:false,msg:'Pusty kod'};
+ let t=String(kod||'').trim().toUpperCase().replace(/^\*+|\*+$/g,'');if(!t)return{ok:false,msg:'Pusty kod'};
+ /* v11: stare kody etykiet sprzed nowej wersji modelu (P.alias, jak Code.gs v15) */const AL=P.alias||{};t=AL[t]||(/^2[0-9A-F]{8}$/.test(t)&&AL['1'+t.slice(1)])||t;
  const alt=/^2[0-9A-F]{8}$/.test(t)?'1'+t.slice(1):t;const S=szafki_(P,ST);
  /* v5 (jak Code.gs v10): wygrywa pozniejsza godzina - skan starszy niz ostatnia zmiana tej rzeczy nie zmienia stanu */
  let pozniej=null;
@@ -205,10 +206,10 @@ $('kod').addEventListener('input',()=>{clearTimeout(tim);const v=$('kod').value.
 document.addEventListener('click',e=>{if(!['SELECT','BUTTON','INPUT'].includes(e.target.tagName))fokus();});
 $('klaw').onclick=()=>{const k=$('kod');const n=k.getAttribute('inputmode')==='none';k.setAttribute('inputmode',n?'text':'none');$('klaw').textContent=n?'Ukryj klawiature':'Klawiatura';k.blur();setTimeout(fokus,50);};
 $('zmk').onclick=()=>{imie(true);fokus();};$('odsw').onclick=()=>{zaladujProjekty();fokus();};
-/* przycisk Model 3D (2026-12-09): model ekipy z arkusza, <exec>?a=model&p=<projekt> - wymaga internetu */
-$('mod').onclick=()=>{const p=$('prj').value;if(!p)return msg('Wybierz projekt',false);if(!navigator.onLine)return msg('Model 3D wymaga internetu',false);window.open(API+'?a=model&p='+encodeURIComponent(p),'_blank');};
+/* przycisk Model 3D: v11 (2026-12-09) - model otwiera sie w aplikacji (model.html, bez paska Google) i zostaje w telefonie (IndexedDB) */
+$('mod').onclick=()=>{const p=$('prj').value;if(!p)return msg('Wybierz projekt',false);location.href='model.html?p='+encodeURIComponent(p);};
 $('tZl').onclick=()=>ustTryb('zl');$('tZal').onclick=()=>ustTryb('zal');$('tFr').onclick=()=>ustTryb('fr');
-$('prj').onchange=()=>{ls('skan_prj',$('prj').value);$('hist').innerHTML='';odswiez();fokus();};
+$('prj').onchange=()=>{ls('skan_prj',$('prj').value);modInfo();$('hist').innerHTML='';odswiez();fokus();};
 /* lista projektow zapamietana w telefonie - bez internetu wybor z ostatniej listy */
 function pokProjekty(L,bez){const s=$('prj'),zap=s.value||ls('skan_prj');
  s.innerHTML='<option value="">- wybierz projekt -</option>'+L.map(x=>'<option value="'+esc(x.p)+'">'+esc(x.p)+(x.opis?' - '+esc(x.opis):'')+'</option>').join('');
@@ -217,12 +218,21 @@ function pokProjekty(L,bez){const s=$('prj'),zap=s.value||ls('skan_prj');
 function zaladujProjekty(){msg('Laduje projekty...');
  const zPam=()=>{let L=[];try{L=JSON.parse(ls('skan_projekty')||'[]');}catch(e){}if(L.length)pokProjekty(L,true);else msg('Brak internetu i brak zapamietanej listy projektow - polacz sie raz z internetem',false);};
  if(navigator.onLine===false)return zPam();
- api({a:'projekty'}).then(r=>{const L=r.lista||[];ls('skan_projekty',JSON.stringify(L));pokProjekty(L,false);wyslijOff();zapasProjektow(L);}).catch(zPam);}
+ api({a:'projekty'}).then(r=>{const L=r.lista||[];ls('skan_projekty',JSON.stringify(L));pokProjekty(L,false);wyslijOff();zapasProjektow(L);sprzatnijModele(L);}).catch(zPam);}
 /* wszystkie projekty z listy pobierane do telefonu (na wypadek braku internetu); usuniete z listy - kasowane, stare klucze skan_pods - kasowane */
 async function zapasProjektow(L){const jest=new Set(L.map(x=>x.p));
  try{for(let i=localStorage.length-1;i>=0;i--){const k=localStorage.key(i);if(/^skan_pods\|/.test(k)||(/^skan_dane\|/.test(k)&&!jest.has(k.slice(10))))localStorage.removeItem(k);}}catch(e){}
  for(const x of L){if(x.p===$('prj').value)continue;const D=daneL(x.p);if(D&&D.czas===x.czas&&Date.now()-D.c<6e5)continue;try{await pobierz(x.p,x.czas);}catch(e){}}}
-zaladujProjekty();pokOff();
+/* MODELE W TELEFONIE (v11): IndexedDB 'warsztat'/'modele' {p, czas, html, otw}; ta sama baza w model.html */
+function bazaM(){return new Promise((ok,zle)=>{const r=indexedDB.open('warsztat',1);r.onupgradeneeded=()=>r.result.createObjectStore('modele',{keyPath:'p'});r.onsuccess=()=>ok(r.result);r.onerror=()=>zle(r.error);});}
+async function modeleT(){try{const db=await bazaM();return await new Promise(ok=>{const L=[];const c=db.transaction('modele').objectStore('modele').openCursor();c.onsuccess=()=>{const x=c.result;if(!x)return ok(L);L.push({p:x.value.p,czas:x.value.czas,otw:x.value.otw,mb:x.value.html.length/1048576});x.continue();};c.onerror=()=>ok(L);});}catch(e){return [];}}
+async function usunModel(p){try{const db=await bazaM();await new Promise(ok=>{const t=db.transaction('modele','readwrite');t.objectStore('modele').delete(p);t.oncomplete=ok;t.onerror=ok;});}catch(e){}}
+/* usuniete z Dysku (nie ma na liscie projektow) albo nieotwierane 60 dni - kasowane z telefonu */
+async function sprzatnijModele(L){const jest=new Set(L.map(x=>x.p));for(const m of await modeleT())if(!jest.has(m.p)||Date.now()-(m.otw||0)>60*864e5)await usunModel(m.p);modInfo();}
+async function modInfo(){const p=$('prj').value,L=await modeleT(),m=L.find(x=>x.p===p),s=L.reduce((a,x)=>a+x.mb,0);
+ $('modInfo').innerHTML=(m?'Model w telefonie (działa bez internetu) · <a href="#" id="modUs">usuń z telefonu</a>':'Model pobierze się przy pierwszym otwarciu')+(L.length?' · w telefonie: '+L.length+' ('+s.toFixed(0)+' MB)':'');
+ if(m)$('modUs').onclick=e=>{e.preventDefault();usunModel(p).then(modInfo);};}
+zaladujProjekty();pokOff();modInfo();
 /* przycisk Ekran: wlaczone = nie gasnie, wylaczone = gasnie jak zwykle (zapamietane w telefonie) */
 let WL=null,ekr=ls('skan_ekran')!=='0';async function czuwaj(){try{if(ekr&&navigator.wakeLock&&document.visibilityState==='visible'&&!WL){WL=await navigator.wakeLock.request('screen');WL.addEventListener('release',()=>{WL=null;pokEkr();});}}catch(e){}
  $('kto').textContent='Skanuje: '+(kto||'?');pokEkr();}

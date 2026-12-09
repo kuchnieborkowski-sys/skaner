@@ -1,0 +1,94 @@
+<!DOCTYPE html><html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2d6cdf">
+<title>Skaner</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="ikona-192.png">
+<link rel="apple-touch-icon" href="ikona-192.png">
+<style>
+body{font-family:Segoe UI,Roboto,Arial,sans-serif;margin:0;padding:10px;background:#f3f4f6;color:#222;-webkit-user-select:none;user-select:none}
+h1{font-size:18px;margin:0 0 8px;display:flex;justify-content:space-between;align-items:baseline}
+h1 small{font-size:11px;color:#888;font-weight:400}
+select,input,button{font-size:16px;padding:8px;border-radius:6px;border:1px solid #9aa3ad;background:#fff;color:#222}
+.r{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:6px 0}
+.tr button{flex:1;font-weight:600;background:#fff}.tr button.akt{background:#2d6cdf;color:#fff;border-color:#2d6cdf}
+#kod{width:100%;box-sizing:border-box;font-size:22px;text-transform:uppercase;text-align:center;letter-spacing:1px;-webkit-user-select:text;user-select:text}
+#msg{margin:10px 0;padding:14px;border-radius:8px;font-size:20px;font-weight:700;text-align:center;background:#fff;min-height:28px}
+#msg.ok{background:#d8f3d0;color:#1d5e12}#msg.zle{background:#f8d3d3;color:#8c1d1d}
+#pods{font-weight:700;margin-top:8px}
+#lista div{display:flex;justify-content:space-between;gap:8px;background:#fff;padding:5px 8px;margin:2px 0;border-radius:4px;font-size:14px}
+#lista div.g{background:#e9ecef;color:#555}#lista h3.gh{font-size:14px;margin:12px 0 2px;color:#1d5e12}
+#lista div.sz{cursor:pointer}#lista div.sz:active{background:#dbe7fb}
+#hist div{font-size:13px;color:#555;display:flex;justify-content:space-between;gap:6px;padding:2px 0}
+#hist button{font-size:12px;padding:2px 8px}
+.m{font-size:12px;color:#666}
+</style></head><body>
+<h1><span>Skaner - postep prac</span><small id="wer"></small></h1>
+<div class="r"><select id="prj" style="flex:1"></select><button id="odsw" title="Odswiez">&#8635;</button></div>
+<div class="r tr"><button id="tZl">Zlozona szafka</button><button id="tZal">Wyjazd na montaz</button></div>
+<input id="kod" inputmode="none" autocomplete="off" placeholder="zeskanuj kod">
+<div class="r"><button id="klaw">Klawiatura</button><button id="ekr"></button><span class="m" id="kto"></span><button id="zmk">zmien imie</button></div>
+<div id="msg">Wybierz projekt i skanuj</div>
+<div id="pods"></div><div id="lista"></div>
+<h3 style="font-size:14px;margin:12px 0 2px">Ostatnie skany</h3><div id="hist"></div>
+<script>
+/* Aplikacja Skaner (GitHub Pages) - ta sama logika co strona /exec?a=skaner, serwer: Apps Script "Postep prac" (Code.gs v7) */
+const WERSJA='1';
+const API='https://script.google.com/macros/s/AKfycbx3rfes4TPzaIz99m4GEu_xMnhfukPNU2eg1kH_BOdMscTk97c5U7d12KGwxyijdvUt/exec';
+function api(par){const u=API+'?'+Object.keys(par).map(k=>k+'='+encodeURIComponent(par[k]==null?'':par[k])).join('&');
+ return fetch(u,{cache:'no-store'}).then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.json();});}
+const $=id=>document.getElementById(id);
+$('wer').textContent='v'+WERSJA;
+const ls=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v);}catch(e){}};
+let tryb=ls('skan_tryb')||'zl',kto=ls('postep_kto')||'',zajety=false,kolejka=[],tim=0;
+function imie(wym){if(!kto||wym){const n=prompt('Twoje imie (zapisze sie przy skanach):',kto||'');if(n&&n.trim()){kto=n.trim();ls('postep_kto',kto);}}$('kto').textContent='Skanuje: '+(kto||'?');}
+let AC=null;function pik(ok){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();const o=AC.createOscillator(),g=AC.createGain();o.frequency.value=ok?1200:220;o.type=ok?'sine':'square';g.gain.value=0.25;o.connect(g);g.connect(AC.destination);o.start();o.stop(AC.currentTime+(ok?0.12:0.5));}catch(e){}if(navigator.vibrate)navigator.vibrate(ok?60:[200,80,200]);}
+function msg(t,ok){const m=$('msg');m.textContent=t;m.className=ok===undefined?'':(ok?'ok':'zle');}
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function pods(P){if(!P)return;$('pods').textContent=P.naglowek+(P.lista.length?'  - zostalo:':'  - komplet');
+ $('lista').innerHTML=P.lista.map(x=>{const lz=!!x[3],sz=!lz&&(tryb==='zl'||/^szafka/.test(x[1]));
+  return '<div'+(sz?' class="sz" data-sz="'+esc(x[0])+'"':lz?' class="sz" data-k="'+esc(x[3])+'" data-op="'+esc(x[1]+' '+x[0])+'"':'')+'><span><b>'+esc(x[0])+'</b> '+esc(x[1])+'</span><span>'+esc(x[2])+(sz||lz?' &#9654;':'')+'</span></div>';}).join('')+gotowe(P);}
+function gotowe(P){const G=P.gotowe||[];if(!G.length)return '';const d2=n=>String(n).padStart(2,'0');
+ return '<h3 class="gh">'+(tryb==='zal'?'Zaladowane':'Zlozone')+' ('+G.length+')</h3>'+G.map(x=>{let c='';if(x[1]){const g=new Date(x[1]);c=d2(g.getDate())+'.'+d2(g.getMonth()+1)+'.'+g.getFullYear()+' '+d2(g.getHours())+':'+d2(g.getMinutes());}
+  return '<div class="g"><span><b>'+esc(x[0])+'</b></span><span>'+c+'</span></div>';}).join('');}
+$('lista').addEventListener('click',e=>{const d=e.target.closest('.sz');if(!d)return;const k=d.getAttribute('data-k');
+ if(k){if(!confirm(d.getAttribute('data-op')+': zaladowac 1 szt.?'))return;kolejka.push(k);wyslij();return;}
+ const n=d.getAttribute('data-sz');
+ if(!confirm(n+': '+(tryb==='zl'?'oznaczyc jako ZLOZONA?':'oznaczyc jako ZALADOWANA?')))return;
+ const t='SZ-'+n;pot={t:t.toUpperCase(),czas:Date.now()};kolejka.push(t);wyslij();});
+function ustTryb(t){tryb=t;ls('skan_tryb',t);$('tZl').classList.toggle('akt',t==='zl');$('tZal').classList.toggle('akt',t==='zal');odswiez();fokus();}
+function fokus(){$('kod').focus();}
+function odswiez(){const p=$('prj').value;if(!p)return;api({a:'sstan',p:p,tryb:tryb}).then(r=>{if(r.ok)pods(r.pods);else msg(r.msg,false);}).catch(()=>{});}
+function hist(t,r){const d=document.createElement('div');const g=new Date();
+ d.innerHTML='<span>'+String(g.getHours()).padStart(2,'0')+':'+String(g.getMinutes()).padStart(2,'0')+' '+esc(t)+' - '+esc(r.msg)+'</span>';
+ if(r.cofnij){const b=document.createElement('button');b.textContent='cofnij';b.onclick=()=>{b.disabled=true;
+  api({a:'cofnij',p:$('prj').value,tryb:tryb,c:JSON.stringify(r.cofnij),kto:kto}).then(x=>{msg('Cofnieto: '+t,true);if(x.ok)pods(x.pods);b.remove();}).catch(()=>{b.disabled=false;msg('Blad polaczenia - nie cofnieto',false);pik(false);});fokus();};d.appendChild(b);}
+ const h=$('hist');h.insertBefore(d,h.firstChild);while(h.children.length>15)h.lastChild.remove();}
+let pot=null;   /* odrzucony skan niezlozonej szafki - ten sam kod w ciagu 10 s = zaladuj */
+function wyslij(){if(zajety||!kolejka.length)return;const t=kolejka.shift(),p=$('prj').value;if(!p){msg('Najpierw wybierz projekt',false);pik(false);return;}
+ if(!kto)imie();zajety=true;msg('... '+t);
+ const wym=!!(pot&&pot.t===t.toUpperCase()&&Date.now()-pot.czas<10000);pot=null;
+ api({a:'skan',p:p,tryb:tryb,kod:t,kto:kto,wymus:wym?'1':''}).then(r=>{zajety=false;if(r.potwierdz)pot={t:t.toUpperCase(),czas:Date.now()};msg(r.ok?'✓ '+r.msg:r.msg,r.ok);pik(r.ok);if(r.pods)pods(r.pods);hist(t,r);wyslij();})
+  .catch(e=>{zajety=false;msg('Blad polaczenia - zeskanuj jeszcze raz ('+t+')',false);pik(false);wyslij();});}
+function przyjmij(){const t=$('kod').value.trim();$('kod').value='';clearTimeout(tim);if(t){kolejka.push(t);wyslij();}}
+$('kod').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key==='Tab'){e.preventDefault();przyjmij();}});
+$('kod').addEventListener('input',()=>{clearTimeout(tim);const v=$('kod').value.trim().toUpperCase();if(/^(SZ-.+|E-[0-9A-Z]{6}|[0-9A-F]{9})$/.test(v))tim=setTimeout(przyjmij,400);});
+document.addEventListener('click',e=>{if(!['SELECT','BUTTON','INPUT'].includes(e.target.tagName))fokus();});
+$('klaw').onclick=()=>{const k=$('kod');const n=k.getAttribute('inputmode')==='none';k.setAttribute('inputmode',n?'text':'none');$('klaw').textContent=n?'Ukryj klawiature':'Klawiatura';k.blur();setTimeout(fokus,50);};
+$('zmk').onclick=()=>{imie(true);fokus();};$('odsw').onclick=()=>{zaladujProjekty();fokus();};
+$('tZl').onclick=()=>ustTryb('zl');$('tZal').onclick=()=>ustTryb('zal');
+$('prj').onchange=()=>{ls('skan_prj',$('prj').value);$('hist').innerHTML='';odswiez();fokus();};
+function zaladujProjekty(){msg('Laduje projekty...');api({a:'projekty'}).then(r=>{const L=r.lista||[],s=$('prj'),zap=s.value||ls('skan_prj');
+ s.innerHTML='<option value="">- wybierz projekt -</option>'+L.map(x=>'<option value="'+esc(x.p)+'">'+esc(x.p)+(x.opis?' - '+esc(x.opis):'')+'</option>').join('');
+ if(zap&&L.some(x=>x.p===zap))s.value=zap;else if(L.length===1)s.value=L[0].p;msg(s.value?'Skanuj':'Wybierz projekt i skanuj');ustTryb(tryb);})
+ .catch(()=>msg('Brak polaczenia z serwerem - sprawdz internet i nacisnij ↻',false));}
+zaladujProjekty();
+/* przycisk Ekran: wlaczone = nie gasnie, wylaczone = gasnie jak zwykle (zapamietane w telefonie) */
+let WL=null,ekr=ls('skan_ekran')!=='0';async function czuwaj(){try{if(ekr&&navigator.wakeLock&&document.visibilityState==='visible'&&!WL){WL=await navigator.wakeLock.request('screen');WL.addEventListener('release',()=>{WL=null;pokEkr();});}}catch(e){}
+ $('kto').textContent='Skanuje: '+(kto||'?');pokEkr();}
+function pokEkr(){const b=$('ekr');b.textContent=ekr?'Ekran: nie gasnie':'Ekran: gasnie';b.style.background=ekr?'#2d6cdf':'';b.style.color=ekr?'#fff':'';}
+$('ekr').onclick=async()=>{ekr=!ekr;ls('skan_ekran',ekr?'1':'0');if(!ekr&&WL){try{await WL.release();}catch(e){}WL=null;}await czuwaj();fokus();};
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){czuwaj();odswiez();fokus();}});
+imie();czuwaj();document.addEventListener('click',czuwaj);setInterval(odswiez,60000);fokus();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script></body></html>

@@ -1,6 +1,6 @@
 // Skaner - pliki aplikacji w pamieci telefonu, nowsza wersja pobierana w tle.
 // Przy kazdej zmianie zwieksz numer (tu i WERSJA w index.html). Zapytania do serwera (Apps Script) nie sa przechwytywane.
-const WERSJA = 'skaner-v1';
+const WERSJA = 'skaner-v2';
 const PLIKI = ['./', 'index.html', 'manifest.json', 'ikona-192.png', 'ikona-512.png', 'ikona-maskable-512.png'];
 
 self.addEventListener('install', e => {

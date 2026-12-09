@@ -59,12 +59,14 @@ button{cursor:pointer}button:active{transform:scale(.98)}
 <div class="karta"><h2>Ostatnie skany</h2><div id="hist"></div></div>
 </main><script>
 /* Aplikacja Skaner (GitHub Pages) - ta sama logika co strona /exec?a=skaner, serwer: Apps Script "Postep prac" (Code.gs v13) */
-const WERSJA='12';
+const WERSJA='13';
 const API='https://script.google.com/macros/s/AKfycbx3rfes4TPzaIz99m4GEu_xMnhfukPNU2eg1kH_BOdMscTk97c5U7d12KGwxyijdvUt/exec';
 function api(par){const u=API+'?'+Object.keys(par).map(k=>k+'='+encodeURIComponent(par[k]==null?'':par[k])).join('&');
  return fetch(u,{cache:'no-store'}).then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.json();});}
 const $=id=>document.getElementById(id);
 $('wer').textContent='v'+WERSJA;
+/* v13: pamiec trwala - telefon nie usuwa modeli i kolejki skanow przy braku miejsca */
+try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();}catch(e){}
 const ls=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v);}catch(e){}};
 let tryb=ls('skan_tryb')||'zl',kto=ls('postep_kto')||'',zajety=false,kolejka=[],tim=0;
 function imie(wym){if(!kto||wym){const n=prompt('Twoje imie (zapisze sie przy skanach):',kto||'');if(n&&n.trim()){kto=n.trim();ls('postep_kto',kto);}}$('kto').textContent='Skanuje: '+(kto||'?');}

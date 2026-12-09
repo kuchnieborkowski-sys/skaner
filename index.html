@@ -34,8 +34,8 @@ select,input,button{font-size:16px;padding:8px;border-radius:6px;border:1px soli
 <div id="pods"></div><div id="lista"></div>
 <h3 style="font-size:14px;margin:12px 0 2px">Ostatnie skany</h3><div id="hist"></div>
 <script>
-/* Aplikacja Skaner (GitHub Pages) - ta sama logika co strona /exec?a=skaner, serwer: Apps Script "Postep prac" (Code.gs v10) */
-const WERSJA='5';
+/* Aplikacja Skaner (GitHub Pages) - ta sama logika co strona /exec?a=skaner, serwer: Apps Script "Postep prac" (Code.gs v11) */
+const WERSJA='6';
 const API='https://script.google.com/macros/s/AKfycbx3rfes4TPzaIz99m4GEu_xMnhfukPNU2eg1kH_BOdMscTk97c5U7d12KGwxyijdvUt/exec';
 function api(par){const u=API+'?'+Object.keys(par).map(k=>k+'='+encodeURIComponent(par[k]==null?'':par[k])).join('&');
  return fetch(u,{cache:'no-store'}).then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.json();});}
@@ -88,7 +88,7 @@ function skanLok(P,ST,tryb,kod,kto,wymus,czas){
   if(w&&w[2]&&w[2]>czas&&!(rodz==='zal'&&k.indexOf('SZ-')!==0)){pozniej=w;return null;}
   ST[rodz+'\t'+k]=[String(v),kto,czas];return[rodz,k,stare];};
  let sz=null;const m=t.match(/^SZ-?(.+)$/);
- if(m)sz=m[1];else for(const c of [t,alt]){if(P.kody[c]){sz=P.kody[c];break;}if(tryb==='zal'&&P.kodk[c]){sz=P.kodk[c];break;}}
+ if(m)sz=m[1];else for(const c of [t,alt]){if(P.kody[c]){sz=P.kody[c];break;}if(P.kodk[c]){sz=P.kodk[c];break;}}
  if(sz==null&&S.some(s=>norm_(s.n)===norm_(t)))sz=t;
  if(tryb==='zal'){
   if(sz!=null){const i=S.findIndex(s=>norm_(s.n)===norm_(sz));if(i<0)return wynik(false,'Szafki '+sz+' nie ma w tym projekcie');const s=S[i];
@@ -99,7 +99,7 @@ function skanLok(P,ST,tryb,kod,kto,wymus,czas){
   const v=parseInt((ST['zal\t'+z[0]]||['0'])[0])||0;
   if(v>=z[4])return wynik(true,z[1]+' '+z[2]+' - juz wszystkie zaladowane ('+v+'/'+z[4]+')');
   return wynik(true,z[1]+' '+z[2]+' '+z[3]+': '+(v+1)+'/'+z[4],ustaw('zal',z[0],String(v+1)));}
- if(sz==null)return wynik(false,'Kod '+t+' - to nie etykieta plecow z tego projektu');
+ if(sz==null)return wynik(false,'Kod '+t+' - to nie formatka korpusu z tego projektu (polki, fronty, blendy sie nie licza)');
  const i=S.findIndex(s=>norm_(s.n)===norm_(sz));if(i<0)return wynik(false,'Szafki '+sz+' nie ma w tym projekcie');const s=S[i];
  if(!s.skl)return wynik(false,s.n+' - ta szafka nie ma skladania');
  if(s.ng)return wynik(false,s.n+' - nie mozna zlozyc: niegotowe formatki '+s.ng+(s.br?' (braki: '+s.br+')':''));

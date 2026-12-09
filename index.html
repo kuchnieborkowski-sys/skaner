@@ -34,8 +34,8 @@ select,input,button{font-size:16px;padding:8px;border-radius:6px;border:1px soli
 <div id="pods"></div><div id="lista"></div>
 <h3 style="font-size:14px;margin:12px 0 2px">Ostatnie skany</h3><div id="hist"></div>
 <script>
-/* Aplikacja Skaner (GitHub Pages) - ta sama logika co strona /exec?a=skaner, serwer: Apps Script "Postep prac" (Code.gs v9) */
-const WERSJA='4';
+/* Aplikacja Skaner (GitHub Pages) - ta sama logika co strona /exec?a=skaner, serwer: Apps Script "Postep prac" (Code.gs v10) */
+const WERSJA='5';
 const API='https://script.google.com/macros/s/AKfycbx3rfes4TPzaIz99m4GEu_xMnhfukPNU2eg1kH_BOdMscTk97c5U7d12KGwxyijdvUt/exec';
 function api(par){const u=API+'?'+Object.keys(par).map(k=>k+'='+encodeURIComponent(par[k]==null?'':par[k])).join('&');
  return fetch(u,{cache:'no-store'}).then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.json();});}
@@ -81,8 +81,12 @@ function podsumowanie0_(P,ST,tryb){const S=szafki_(P,ST);
 function skanLok(P,ST,tryb,kod,kto,wymus,czas){
  const t=String(kod||'').trim().toUpperCase().replace(/^\*+|\*+$/g,'');if(!t)return{ok:false,msg:'Pusty kod'};
  const alt=/^2[0-9A-F]{8}$/.test(t)?'1'+t.slice(1):t;const S=szafki_(P,ST);
- const wynik=(ok,m,cof)=>({ok:ok,msg:m,cofnij:cof||null});
- const ustaw=(rodz,k,v)=>{const stare=(ST[rodz+'\t'+k]||[''])[0];ST[rodz+'\t'+k]=[String(v),kto,czas];return[rodz,k,stare];};
+ /* v5 (jak Code.gs v10): wygrywa pozniejsza godzina - skan starszy niz ostatnia zmiana tej rzeczy nie zmienia stanu */
+ let pozniej=null;
+ const wynik=(ok,m,cof)=>pozniej?{ok:false,msg:m+' - ALE pozniej ('+gm(pozniej[2])+', '+pozniej[1]+') zmieniono inaczej - bez zmian',cofnij:null}:{ok:ok,msg:m,cofnij:cof||null};
+ const ustaw=(rodz,k,v)=>{const w=ST[rodz+'\t'+k],stare=(w||[''])[0];
+  if(w&&w[2]&&w[2]>czas&&!(rodz==='zal'&&k.indexOf('SZ-')!==0)){pozniej=w;return null;}
+  ST[rodz+'\t'+k]=[String(v),kto,czas];return[rodz,k,stare];};
  let sz=null;const m=t.match(/^SZ-?(.+)$/);
  if(m)sz=m[1];else for(const c of [t,alt]){if(P.kody[c]){sz=P.kody[c];break;}if(tryb==='zal'&&P.kodk[c]){sz=P.kodk[c];break;}}
  if(sz==null&&S.some(s=>norm_(s.n)===norm_(t)))sz=t;

@@ -1,0 +1,43 @@
+<!DOCTYPE html><html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#1f5fbf"><title>Model 3D</title>
+<style>
+body{margin:0;font:16px system-ui,sans-serif;background:#eef1f5;color:#222;display:flex;align-items:center;justify-content:center;min-height:100vh}
+.k{background:#fff;border-radius:12px;padding:22px 24px;max-width:340px;width:calc(100% - 40px);box-shadow:0 2px 10px rgba(0,0,0,.12);text-align:center}
+h1{font-size:18px;margin:0 0 10px}#s{color:#555;font-size:14px;min-height:20px}
+.pb{height:8px;background:#e3e8ee;border-radius:4px;overflow:hidden;margin:14px 0 4px}.pb i{display:block;height:100%;width:0;background:#2d6cdf;transition:width .2s}
+a{display:inline-block;margin-top:16px;color:#1f5fbf}
+</style></head><body><div class="k"><h1 id="t">Model 3D</h1><div id="s">Wczytywanie…</div><div class="pb"><i id="b"></i></div><a href="./">← Warsztat</a></div>
+<script>
+/* Warsztat v11 (2026-12-09): model 3D ekipy w aplikacji - bez paska Google (strona Apps Script), trzymany w telefonie.
+   Zrodlo: plik Moj dysk\Modele_3D\<inicjaly>\<KOD>.html (Code.gs v15: a=minfo, a=mhtml). Usuniety z Dysku = kasowany z telefonu. */
+const API='https://script.google.com/macros/s/AKfycbx3rfes4TPzaIz99m4GEu_xMnhfukPNU2eg1kH_BOdMscTk97c5U7d12KGwxyijdvUt/exec';
+const $=id=>document.getElementById(id),p=new URLSearchParams(location.search).get('p')||'';
+$('t').textContent='Model 3D '+p;
+const st=t=>$('s').textContent=t,pas=x=>$('b').style.width=Math.round(100*x)+'%';
+function baza(){return new Promise((ok,zle)=>{const r=indexedDB.open('warsztat',1);r.onupgradeneeded=()=>r.result.createObjectStore('modele',{keyPath:'p'});r.onsuccess=()=>ok(r.result);r.onerror=()=>zle(r.error);});}
+async function czytaj(){try{const db=await baza();return await new Promise(ok=>{const q=db.transaction('modele').objectStore('modele').get(p);q.onsuccess=()=>ok(q.result||null);q.onerror=()=>ok(null);});}catch(e){return null;}}
+async function zapisz(m){try{const db=await baza();await new Promise(ok=>{const t=db.transaction('modele','readwrite');t.objectStore('modele').put(m);t.oncomplete=ok;t.onerror=ok;});}catch(e){}}
+async function usun(){try{const db=await baza();await new Promise(ok=>{const t=db.transaction('modele','readwrite');t.objectStore('modele').delete(p);t.oncomplete=ok;t.onerror=ok;});}catch(e){}}
+async function pobierzHtml(roz){const r=await fetch(API+'?a=mhtml&p='+encodeURIComponent(p),{cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);
+ if(!r.body||!roz){const t=await r.text();pas(1);return t;}
+ const rd=r.body.getReader(),cz=[];let n=0;for(;;){const {done,value}=await rd.read();if(done)break;cz.push(value);n+=value.length;pas(Math.min(1,n/roz));st('Pobieranie modelu… '+(n/1048576).toFixed(1)+' / '+(roz/1048576).toFixed(1)+' MB');}
+ const b=new Uint8Array(n);let o=0;for(const c of cz){b.set(c,o);o+=c.length;}return new TextDecoder('utf-8').decode(b);}
+function pokaz(html){document.open();document.write(html);document.close();}
+(async()=>{
+ if(!p){st('Brak projektu');return;}
+ let m=await czytaj();
+ if(navigator.onLine!==false){
+  try{st('Sprawdzanie wersji…');
+   const i=await (await fetch(API+'?a=minfo&p='+encodeURIComponent(p),{cache:'no-store'})).json();
+   if(i.ok&&!i.jest){await usun();st('Model '+p+' został usunięty z Dysku Google – nie ma go już w aplikacji.');pas(0);return;}
+   if(i.ok&&(!m||m.czas!==i.czas)){st(m?'Jest nowsza wersja modelu – pobieranie…':'Pobieranie modelu…');
+    const h=await pobierzHtml(i.rozmiar);if(!h||h.length<1000)throw new Error('pusty model');
+    m={p:p,czas:i.czas,html:h,otw:Date.now()};}
+  }catch(e){if(!m){st('Nie udało się pobrać modelu: '+e.message);return;}st('Brak połączenia – model z telefonu');}
+ }
+ if(!m){st('Brak internetu, a tego modelu nie ma jeszcze w telefonie. Otwórz go raz z internetem.');return;}
+ m.otw=Date.now();await zapisz(m);
+ pokaz(m.html);
+})();
+</script></body></html>

@@ -14,7 +14,8 @@ select,input,button{font-size:16px;padding:8px;border-radius:6px;border:1px soli
 .tr button{flex:1;font-weight:600;background:#fff}.tr button.akt{background:#2d6cdf;color:#fff;border-color:#2d6cdf}
 #kod{width:100%;box-sizing:border-box;font-size:22px;text-transform:uppercase;text-align:center;letter-spacing:1px;-webkit-user-select:text;user-select:text}
 #msg{margin:10px 0;padding:14px;border-radius:8px;font-size:20px;font-weight:700;text-align:center;background:#fff;min-height:28px}
-#msg.ok{background:#d8f3d0;color:#1d5e12}#msg.zle{background:#f8d3d3;color:#8c1d1d}
+#msg.ok{background:#d8f3d0;color:#1d5e12}#msg.zle{background:#f8d3d3;color:#8c1d1d}#msg.cz{background:#fde7c2;color:#7a4b00}
+#off{background:#fde7c2;color:#7a4b00;border-radius:6px;padding:6px 10px;font-weight:700;font-size:14px;margin:4px 0}
 #pods{font-weight:700;margin-top:8px}
 #lista div{display:flex;justify-content:space-between;gap:8px;background:#fff;padding:5px 8px;margin:2px 0;border-radius:4px;font-size:14px}
 #lista div.g{background:#e9ecef;color:#555}#lista h3.gh{font-size:14px;margin:12px 0 2px;color:#1d5e12}
@@ -29,11 +30,12 @@ select,input,button{font-size:16px;padding:8px;border-radius:6px;border:1px soli
 <input id="kod" inputmode="none" autocomplete="off" placeholder="zeskanuj kod">
 <div class="r"><button id="klaw">Klawiatura</button><button id="ekr"></button><span class="m" id="kto"></span><button id="zmk">zmien imie</button></div>
 <div id="msg">Wybierz projekt i skanuj</div>
+<div id="off" hidden></div>
 <div id="pods"></div><div id="lista"></div>
 <h3 style="font-size:14px;margin:12px 0 2px">Ostatnie skany</h3><div id="hist"></div>
 <script>
 /* Aplikacja Skaner (GitHub Pages) - ta sama logika co strona /exec?a=skaner, serwer: Apps Script "Postep prac" (Code.gs v7) */
-const WERSJA='1';
+const WERSJA='2';
 const API='https://script.google.com/macros/s/AKfycbx3rfes4TPzaIz99m4GEu_xMnhfukPNU2eg1kH_BOdMscTk97c5U7d12KGwxyijdvUt/exec';
 function api(par){const u=API+'?'+Object.keys(par).map(k=>k+'='+encodeURIComponent(par[k]==null?'':par[k])).join('&');
  return fetch(u,{cache:'no-store'}).then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.json();});}
@@ -58,7 +60,31 @@ $('lista').addEventListener('click',e=>{const d=e.target.closest('.sz');if(!d)re
  const t='SZ-'+n;pot={t:t.toUpperCase(),czas:Date.now()};kolejka.push(t);wyslij();});
 function ustTryb(t){tryb=t;ls('skan_tryb',t);$('tZl').classList.toggle('akt',t==='zl');$('tZal').classList.toggle('akt',t==='zal');odswiez();fokus();}
 function fokus(){$('kod').focus();}
-function odswiez(){const p=$('prj').value;if(!p)return;api({a:'sstan',p:p,tryb:tryb}).then(r=>{if(r.ok)pods(r.pods);else msg(r.msg,false);}).catch(()=>{});}
+/* ostatni stan z serwera zapamietany w telefonie - pokazywany bez internetu */
+function odswiez(){const p=$('prj').value;if(!p)return;const kl='skan_pods|'+p+'|'+tryb,tr=tryb;
+ const zPam=()=>{try{const z=JSON.parse(ls(kl)||'null');if(z&&tr===tryb){pods(z.P);$('pods').textContent+='  (stan z '+gm(z.c)+', bez internetu)';}}catch(e){}};
+ if(navigator.onLine===false){zPam();return;}
+ api({a:'sstan',p:p,tryb:tr}).then(r=>{if(r.ok){ls(kl,JSON.stringify({P:r.pods,c:Date.now()}));if(tr===tryb)pods(r.pods);}else msg(r.msg,false);}).catch(zPam);}
+const d2=n=>String(n).padStart(2,'0');
+function gm(c){const g=new Date(c);return d2(g.getHours())+':'+d2(g.getMinutes());}
+/* PRACA BEZ INTERNETU: skan, ktory nie doszedl do serwera, czeka w telefonie (localStorage skan_offline) i wysyla sie sam */
+function offL(){try{return JSON.parse(ls('skan_offline')||'[]');}catch(e){return [];}}
+function offZ(L){ls('skan_offline',JSON.stringify(L));pokOff();}
+function pokOff(){const n=offL().length,o=$('off');o.hidden=!n;o.textContent='Czeka na wyslanie: '+n+(navigator.onLine===false?' - brak internetu, wysle sie samo':' - wysylam...');}
+function doKolejki(p,t,wym){const L=offL();L.push({p:p,tryb:tryb,t:t,kto:kto,wym:wym,czas:new Date().toISOString()});offZ(L);
+ msg('Zapisano w telefonie: '+t+(navigator.onLine===false?' (wysle sie po powrocie internetu)':' (czeka w kolejce, wysylam)'));$('msg').className='cz';pik(true);
+ hist(t,{msg:'zapisano w telefonie, czeka na wyslanie'});}
+let odrz=0;
+function wyslijOff(){if(zajety||navigator.onLine===false)return;const L=offL();if(!L.length)return;const z=L[0];zajety=true;pokOff();
+ api({a:'skan',p:z.p,tryb:z.tryb,kod:z.t,kto:z.kto,wymus:z.wym?'1':'',czas:z.czas}).then(r=>{zajety=false;
+  const M=offL();if(M.length&&M[0].czas===z.czas&&M[0].t===z.t)M.shift();offZ(M);
+  if(!r.ok)odrz++;hist(z.t+' ('+gm(z.czas)+', z telefonu)',r);
+  if(z.p===$('prj').value&&z.tryb===tryb&&r.pods)pods(r.pods);
+  if(!M.length){if(odrz){msg('Wyslano skany z telefonu - ODRZUCONE: '+odrz+' (zobacz Ostatnie skany)',false);pik(false);}else msg('✓ Wyslano wszystkie skany z telefonu',true);odrz=0;odswiez();}
+  wyslijOff();wyslij();})
+ .catch(()=>{zajety=false;pokOff();wyslij();});}
+window.addEventListener('online',()=>{pokOff();wyslijOff();odswiez();});window.addEventListener('offline',pokOff);
+setInterval(wyslijOff,20000);
 function hist(t,r){const d=document.createElement('div');const g=new Date();
  d.innerHTML='<span>'+String(g.getHours()).padStart(2,'0')+':'+String(g.getMinutes()).padStart(2,'0')+' '+esc(t)+' - '+esc(r.msg)+'</span>';
  if(r.cofnij){const b=document.createElement('button');b.textContent='cofnij';b.onclick=()=>{b.disabled=true;
@@ -66,10 +92,13 @@ function hist(t,r){const d=document.createElement('div');const g=new Date();
  const h=$('hist');h.insertBefore(d,h.firstChild);while(h.children.length>15)h.lastChild.remove();}
 let pot=null;   /* odrzucony skan niezlozonej szafki - ten sam kod w ciagu 10 s = zaladuj */
 function wyslij(){if(zajety||!kolejka.length)return;const t=kolejka.shift(),p=$('prj').value;if(!p){msg('Najpierw wybierz projekt',false);pik(false);return;}
- if(!kto)imie();zajety=true;msg('... '+t);
+ if(!kto)imie();
  const wym=!!(pot&&pot.t===t.toUpperCase()&&Date.now()-pot.czas<10000);pot=null;
- api({a:'skan',p:p,tryb:tryb,kod:t,kto:kto,wymus:wym?'1':''}).then(r=>{zajety=false;if(r.potwierdz)pot={t:t.toUpperCase(),czas:Date.now()};msg(r.ok?'✓ '+r.msg:r.msg,r.ok);pik(r.ok);if(r.pods)pods(r.pods);hist(t,r);wyslij();})
-  .catch(e=>{zajety=false;msg('Blad polaczenia - zeskanuj jeszcze raz ('+t+')',false);pik(false);wyslij();});}
+ /* bez internetu albo starsze skany jeszcze czekaja (zachowac kolejnosc) -> do kolejki w telefonie */
+ if(navigator.onLine===false||offL().length){doKolejki(p,t,wym);wyslijOff();wyslij();return;}
+ zajety=true;msg('... '+t);
+ api({a:'skan',p:p,tryb:tryb,kod:t,kto:kto,wymus:wym?'1':''}).then(r=>{zajety=false;if(r.potwierdz)pot={t:t.toUpperCase(),czas:Date.now()};msg(r.ok?'✓ '+r.msg:r.msg,r.ok);pik(r.ok);if(r.pods){pods(r.pods);ls('skan_pods|'+p+'|'+tryb,JSON.stringify({P:r.pods,c:Date.now()}));}hist(t,r);wyslij();})
+  .catch(e=>{zajety=false;doKolejki(p,t,wym);wyslij();});}
 function przyjmij(){const t=$('kod').value.trim();$('kod').value='';clearTimeout(tim);if(t){kolejka.push(t);wyslij();}}
 $('kod').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key==='Tab'){e.preventDefault();przyjmij();}});
 $('kod').addEventListener('input',()=>{clearTimeout(tim);const v=$('kod').value.trim().toUpperCase();if(/^(SZ-.+|E-[0-9A-Z]{6}|[0-9A-F]{9})$/.test(v))tim=setTimeout(przyjmij,400);});
@@ -78,11 +107,16 @@ $('klaw').onclick=()=>{const k=$('kod');const n=k.getAttribute('inputmode')==='n
 $('zmk').onclick=()=>{imie(true);fokus();};$('odsw').onclick=()=>{zaladujProjekty();fokus();};
 $('tZl').onclick=()=>ustTryb('zl');$('tZal').onclick=()=>ustTryb('zal');
 $('prj').onchange=()=>{ls('skan_prj',$('prj').value);$('hist').innerHTML='';odswiez();fokus();};
-function zaladujProjekty(){msg('Laduje projekty...');api({a:'projekty'}).then(r=>{const L=r.lista||[],s=$('prj'),zap=s.value||ls('skan_prj');
+/* lista projektow zapamietana w telefonie - bez internetu wybor z ostatniej listy */
+function pokProjekty(L,bez){const s=$('prj'),zap=s.value||ls('skan_prj');
  s.innerHTML='<option value="">- wybierz projekt -</option>'+L.map(x=>'<option value="'+esc(x.p)+'">'+esc(x.p)+(x.opis?' - '+esc(x.opis):'')+'</option>').join('');
- if(zap&&L.some(x=>x.p===zap))s.value=zap;else if(L.length===1)s.value=L[0].p;msg(s.value?'Skanuj':'Wybierz projekt i skanuj');ustTryb(tryb);})
- .catch(()=>msg('Brak polaczenia z serwerem - sprawdz internet i nacisnij ↻',false));}
-zaladujProjekty();
+ if(zap&&L.some(x=>x.p===zap))s.value=zap;else if(L.length===1)s.value=L[0].p;
+ if(bez){msg('Brak internetu - skany zapisza sie w telefonie');$('msg').className='cz';}else msg(s.value?'Skanuj':'Wybierz projekt i skanuj');ustTryb(tryb);}
+function zaladujProjekty(){msg('Laduje projekty...');
+ const zPam=()=>{let L=[];try{L=JSON.parse(ls('skan_projekty')||'[]');}catch(e){}if(L.length)pokProjekty(L,true);else msg('Brak internetu i brak zapamietanej listy projektow - polacz sie raz z internetem',false);};
+ if(navigator.onLine===false)return zPam();
+ api({a:'projekty'}).then(r=>{const L=r.lista||[];ls('skan_projekty',JSON.stringify(L));pokProjekty(L,false);wyslijOff();}).catch(zPam);}
+zaladujProjekty();pokOff();
 /* przycisk Ekran: wlaczone = nie gasnie, wylaczone = gasnie jak zwykle (zapamietane w telefonie) */
 let WL=null,ekr=ls('skan_ekran')!=='0';async function czuwaj(){try{if(ekr&&navigator.wakeLock&&document.visibilityState==='visible'&&!WL){WL=await navigator.wakeLock.request('screen');WL.addEventListener('release',()=>{WL=null;pokEkr();});}}catch(e){}
  $('kto').textContent='Skanuje: '+(kto||'?');pokEkr();}

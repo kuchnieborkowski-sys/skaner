@@ -26,7 +26,7 @@ select,input,button{font-size:16px;padding:8px;border-radius:6px;border:1px soli
 </style></head><body>
 <h1><span>Skaner - postep prac</span><small id="wer"></small></h1>
 <div class="r"><select id="prj" style="flex:1"></select><button id="odsw" title="Odswiez">&#8635;</button></div>
-<div class="r tr"><button id="tZl">Zlozona szafka</button><button id="tZal">Wyjazd na montaz</button></div>
+<div class="r tr"><button id="tZl">Zlozona szafka</button><button id="tFr">Fronty</button><button id="tZal">Wyjazd na montaz</button></div>
 <input id="kod" inputmode="none" autocomplete="off" placeholder="zeskanuj kod">
 <div class="r"><button id="klaw">Klawiatura</button><button id="ekr"></button><span class="m" id="kto"></span><button id="zmk">zmien imie</button></div>
 <div id="msg">Wybierz projekt i skanuj</div>
@@ -34,8 +34,8 @@ select,input,button{font-size:16px;padding:8px;border-radius:6px;border:1px soli
 <div id="pods"></div><div id="lista"></div>
 <h3 style="font-size:14px;margin:12px 0 2px">Ostatnie skany</h3><div id="hist"></div>
 <script>
-/* Aplikacja Skaner (GitHub Pages) - ta sama logika co strona /exec?a=skaner, serwer: Apps Script "Postep prac" (Code.gs v12) */
-const WERSJA='7';
+/* Aplikacja Skaner (GitHub Pages) - ta sama logika co strona /exec?a=skaner, serwer: Apps Script "Postep prac" (Code.gs v13) */
+const WERSJA='8';
 const API='https://script.google.com/macros/s/AKfycbx3rfes4TPzaIz99m4GEu_xMnhfukPNU2eg1kH_BOdMscTk97c5U7d12KGwxyijdvUt/exec';
 function api(par){const u=API+'?'+Object.keys(par).map(k=>k+'='+encodeURIComponent(par[k]==null?'':par[k])).join('&');
  return fetch(u,{cache:'no-store'}).then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.json();});}
@@ -51,26 +51,32 @@ function pods(P){if(!P)return;$('pods').textContent=P.naglowek+(P.lista.length?'
  $('lista').innerHTML=P.lista.map(x=>{const lz=!!x[3],sz=!lz&&(tryb==='zl'||/^szafka/.test(x[1]));
   return '<div'+(sz?' class="sz" data-sz="'+esc(x[0])+'"':lz?' class="sz" data-k="'+esc(x[3])+'" data-op="'+esc(x[1]+' '+x[0])+'"':'')+'><span><b>'+esc(x[0])+'</b> '+esc(x[1])+'</span><span>'+esc(x[2])+(sz||lz?' &#9654;':'')+'</span></div>';}).join('')+gotowe(P);}
 function gotowe(P){const G=P.gotowe||[];if(!G.length)return '';const d2=n=>String(n).padStart(2,'0');
- return '<h3 class="gh">'+(tryb==='zal'?'Zaladowane':'Zlozone')+' ('+G.length+')</h3>'+G.map(x=>{let c='';if(x[1]){const g=new Date(x[1]);c=d2(g.getDate())+'.'+d2(g.getMonth()+1)+'.'+g.getFullYear()+' '+d2(g.getHours())+':'+d2(g.getMinutes());}
+ return '<h3 class="gh">'+(tryb==='zal'?'Zaladowane':tryb==='fr'?'Gotowe fronty':'Zlozone')+' ('+G.length+')</h3>'+G.map(x=>{let c='';if(x[1]){const g=new Date(x[1]);c=d2(g.getDate())+'.'+d2(g.getMonth()+1)+'.'+g.getFullYear()+' '+d2(g.getHours())+':'+d2(g.getMinutes());}
   return '<div class="g"><span><b>'+esc(x[0])+'</b></span><span>'+c+'</span></div>';}).join('');}
 $('lista').addEventListener('click',e=>{const d=e.target.closest('.sz');if(!d)return;const k=d.getAttribute('data-k');
- if(k){if(!confirm(d.getAttribute('data-op')+': zaladowac 1 szt.?'))return;kolejka.push(k);wyslij();return;}
+ if(k){if(!confirm(d.getAttribute('data-op')+(tryb==='fr'?': oznaczyc 1 szt. jako GOTOWA?':': zaladowac 1 szt.?')))return;kolejka.push(k);wyslij();return;}
  const n=d.getAttribute('data-sz');
  if(!confirm(n+': '+(tryb==='zl'?'oznaczyc jako ZLOZONA?':'oznaczyc jako ZALADOWANA?')))return;
  const t='SZ-'+n;pot={t:t.toUpperCase(),czas:Date.now()};kolejka.push(t);wyslij();});
-function ustTryb(t){tryb=t;ls('skan_tryb',t);$('tZl').classList.toggle('akt',t==='zl');$('tZal').classList.toggle('akt',t==='zal');odswiez();fokus();}
+function ustTryb(t){tryb=t;ls('skan_tryb',t);$('tZl').classList.toggle('akt',t==='zl');$('tZal').classList.toggle('akt',t==='zal');$('tFr').classList.toggle('akt',t==='fr');odswiez();fokus();}
 function fokus(){$('kod').focus();}
 /* ===== ZASADY - kopia funkcji serwera (Code.gs: szafki_, podsumowanie_, skan) - lista liczona w telefonie, takze bez internetu ===== */
 const norm_=s=>String(s).toUpperCase().replace(/[^0-9A-Z]/g,''),wl_=v=>!!v&&v[0]==='1';
 function szafki_(P,ST){const g=(t,k)=>ST[t+'\t'+k];const S=P.sz.map(z=>({n:z[0],skl:!!z[1],pl:0,ng:0,br:0}));
- P.pl.forEach(p=>{if(p[4]===1||(p[4]===undefined&&/^Fronty/.test(P.lb[p[2]][0])))return;   /* fronty nie blokuja zlozenia (Code.gs v12) */
+ P.pl.forEach(p=>{if(p[4]===1||(p[4]===undefined&&/^Fronty/.test(P.lb[p[2]][0])))return;   /* fronty nie blokuja zlozenia (Code.gs v13) */
   const s=S[p[1]],L=P.lb[p[2]][0],k=p[3],b=(g('brak',p[0])||[''])[0];const ib=b==='U'?0:(b?k.indexOf(b):-1);let ok=true;
   for(let j=0;j<k.length;j++)if(!(wl_(g('plyta',L+'|'+k[j]))&&!(ib>=0&&j>=ib)))ok=false;s.pl++;if(!ok)s.ng++;if(b)s.br++;});
  S.forEach(s=>{s.zl=wl_(g('szafka',s.n))&&s.ng===0;s.zal=parseInt((g('zal','SZ-'+s.n)||['0'])[0])>0;});return S;}
-function podsumowanie_(P,ST,tryb){const r=podsumowanie0_(P,ST,tryb);const S=szafki_(P,ST),got=[];
+/* tryb Fronty (Code.gs v13): P.fr = [[kod, nazwa, szafka, wymiar, sztuk, lakier]], stan 'fr\tkod' = gotowe sztuki */
+const frn_=(ST,k)=>parseInt((ST['fr\t'+k]||['0'])[0])||0,frOpis_=f=>f[1]+' '+f[3]+(f[5]?' (lakier)':' (laminat)');
+function podsumowanie_(P,ST,tryb){const r=podsumowanie0_(P,ST,tryb);
+ if(tryb==='fr'){const gf=[];(P.fr||[]).forEach(f=>{if(frn_(ST,f[0])<f[4])return;const w=ST['fr\t'+f[0]];let c='';try{c=w&&w[2]?new Date(w[2]).toISOString():'';}catch(e){}gf.push([f[2]+' '+frOpis_(f),c]);});
+  gf.sort((a,b)=>a[1]<b[1]?1:a[1]>b[1]?-1:0);r.gotowe=gf;return r;}const S=szafki_(P,ST),got=[];
  S.forEach(s=>{if(!s.skl||!(tryb==='zal'?s.zal:s.zl))return;const w=ST[tryb==='zal'?'zal\tSZ-'+s.n:'szafka\t'+s.n];let c='';try{c=w&&w[2]?new Date(w[2]).toISOString():'';}catch(e){}got.push([s.n,c]);});
  got.sort((a,b)=>a[1]<b[1]?1:a[1]>b[1]?-1:0);r.gotowe=got;return r;}
 function podsumowanie0_(P,ST,tryb){const S=szafki_(P,ST);
+ if(tryb==='fr'){let d=0,t=0;const lista=[];(P.fr||[]).forEach(f=>{const v=Math.min(frn_(ST,f[0]),f[4]);t+=f[4];d+=v;if(v<f[4])lista.push([f[2],frOpis_(f),v+'/'+f[4],f[0]]);});
+  return{naglowek:'Fronty gotowe: '+d+'/'+t,lista:lista};}
  if(tryb==='zal'){const zn=k=>parseInt((ST['zal\t'+k]||['0'])[0])||0;let d=0,t=0;const lista=[];
   S.forEach(s=>{if(!s.skl)return;t++;if(s.zal)d++;else lista.push([s.n,'szafka'+(s.zl?'':' (niezlozona)'),'']);});
   P.zal.forEach(z=>{const v=Math.min(zn(z[0]),z[4]);t+=z[4];d+=v;if(v<z[4])lista.push([z[2],z[1]+' '+z[3],v+'/'+z[4],z[0]]);});
@@ -86,8 +92,12 @@ function skanLok(P,ST,tryb,kod,kto,wymus,czas){
  let pozniej=null;
  const wynik=(ok,m,cof)=>pozniej?{ok:false,msg:m+' - ALE pozniej ('+gm(pozniej[2])+', '+pozniej[1]+') zmieniono inaczej - bez zmian',cofnij:null}:{ok:ok,msg:m,cofnij:cof||null};
  const ustaw=(rodz,k,v)=>{const w=ST[rodz+'\t'+k],stare=(w||[''])[0];
-  if(w&&w[2]&&w[2]>czas&&!(rodz==='zal'&&k.indexOf('SZ-')!==0)){pozniej=w;return null;}
+  if(w&&w[2]&&w[2]>czas&&!(rodz==='zal'&&k.indexOf('SZ-')!==0)&&rodz!=='fr'){pozniej=w;return null;}
   ST[rodz+'\t'+k]=[String(v),kto,czas];return[rodz,k,stare];};
+ const fr=(P.fr||[]).find(f=>f[0]===t||f[0]===alt);
+ if(tryb==='fr'){if(!fr)return wynik(false,'Kod '+t+' - to nie front z tego projektu');const v=frn_(ST,fr[0]);
+  if(v>=fr[4])return wynik(true,fr[2]+' '+fr[1]+' '+fr[3]+' - juz gotowy'+(fr[4]>1?' ('+v+'/'+fr[4]+')':''));
+  return wynik(true,fr[2]+' '+fr[1]+' '+fr[3]+(fr[5]?' polakierowany':' oklejony - do przechowalni')+(fr[4]>1?' '+(v+1)+'/'+fr[4]:''),ustaw('fr',fr[0],String(v+1)));}
  let sz=null;const m=t.match(/^SZ-?(.+)$/);
  if(m)sz=m[1];else for(const c of [t,alt]){if(P.kody[c]){sz=P.kody[c];break;}if(P.kodk[c]){sz=P.kodk[c];break;}}
  if(sz==null&&S.some(s=>norm_(s.n)===norm_(t)))sz=t;
@@ -100,6 +110,7 @@ function skanLok(P,ST,tryb,kod,kto,wymus,czas){
   const v=parseInt((ST['zal\t'+z[0]]||['0'])[0])||0;
   if(v>=z[4])return wynik(true,z[1]+' '+z[2]+' - juz wszystkie zaladowane ('+v+'/'+z[4]+')');
   return wynik(true,z[1]+' '+z[2]+' '+z[3]+': '+(v+1)+'/'+z[4],ustaw('zal',z[0],String(v+1)));}
+ if(sz==null&&fr)return wynik(false,'Kod '+t+' to FRONT ('+fr[2]+' '+fr[1]+') - wybierz tryb Fronty');
  if(sz==null)return wynik(false,'Kod '+t+' - to nie formatka korpusu z tego projektu (polki, fronty, blendy sie nie licza)');
  const i=S.findIndex(s=>norm_(s.n)===norm_(sz));if(i<0)return wynik(false,'Szafki '+sz+' nie ma w tym projekcie');const s=S[i];
  if(!s.skl)return wynik(false,s.n+' - ta szafka nie ma skladania');
@@ -167,7 +178,7 @@ $('kod').addEventListener('input',()=>{clearTimeout(tim);const v=$('kod').value.
 document.addEventListener('click',e=>{if(!['SELECT','BUTTON','INPUT'].includes(e.target.tagName))fokus();});
 $('klaw').onclick=()=>{const k=$('kod');const n=k.getAttribute('inputmode')==='none';k.setAttribute('inputmode',n?'text':'none');$('klaw').textContent=n?'Ukryj klawiature':'Klawiatura';k.blur();setTimeout(fokus,50);};
 $('zmk').onclick=()=>{imie(true);fokus();};$('odsw').onclick=()=>{zaladujProjekty();fokus();};
-$('tZl').onclick=()=>ustTryb('zl');$('tZal').onclick=()=>ustTryb('zal');
+$('tZl').onclick=()=>ustTryb('zl');$('tZal').onclick=()=>ustTryb('zal');$('tFr').onclick=()=>ustTryb('fr');
 $('prj').onchange=()=>{ls('skan_prj',$('prj').value);$('hist').innerHTML='';odswiez();fokus();};
 /* lista projektow zapamietana w telefonie - bez internetu wybor z ostatniej listy */
 function pokProjekty(L,bez){const s=$('prj'),zap=s.value||ls('skan_prj');

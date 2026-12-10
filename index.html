@@ -59,7 +59,7 @@ button{cursor:pointer}button:active{transform:scale(.98)}
 <div class="karta"><h2>Ostatnie skany</h2><div id="hist"></div></div>
 </main><script>
 /* Aplikacja Skaner (GitHub Pages) - ta sama logika co strona /exec?a=skaner, serwer: Apps Script "Postep prac" (Code.gs v13) */
-const WERSJA='13';
+const WERSJA='14';
 const API='https://script.google.com/macros/s/AKfycbx3rfes4TPzaIz99m4GEu_xMnhfukPNU2eg1kH_BOdMscTk97c5U7d12KGwxyijdvUt/exec';
 function api(par){const u=API+'?'+Object.keys(par).map(k=>k+'='+encodeURIComponent(par[k]==null?'':par[k])).join('&');
  return fetch(u,{cache:'no-store'}).then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.json();});}
@@ -153,7 +153,7 @@ function daneL(p){try{return JSON.parse(ls('skan_dane|'+p)||'null');}catch(e){re
 function stanLok(p){const D=daneL(p);if(!D||!D.P)return null;const ST=Object.assign({},D.st||{});
  offL().forEach(z=>{if(z.p===p)skanLok(D.P,ST,z.tryb,z.t,z.kto,z.wym,z.czas);});return{D:D,ST:ST};}
 function pokLok(){const p=$('prj').value;if(!p)return false;const L=stanLok(p);if(!L)return false;pods(podsumowanie_(L.D.P,L.ST,tryb));
- const n=offL().filter(z=>z.p===p).length;if(navigator.onLine===false||n)$('pods').textContent+='  (stan w telefonie'+(L.D.c?', z serwera o '+gm(L.D.c):'')+(n?', + '+n+' niewyslanych':'')+')';return true;}
+ const n=offL().filter(z=>z.p===p&&z.off).length;if(navigator.onLine===false||n)$('pods').textContent+='  (stan w telefonie'+(L.D.c?', z serwera o '+gm(L.D.c):'')+(n?', + '+n+' niewyslanych':'')+')';return true;}
 function pobierz(p,czas){const D=daneL(p),bez=!!(D&&D.P&&D.czas===czas);
  return api({a:'dane',p:p,bezP:bez?'1':''}).then(r=>{if(!r.ok)throw new Error(r.msg);ls('skan_dane|'+p,JSON.stringify({czas:czas,P:bez?D.P:r.P,st:r.st,c:Date.now()}));});}
 function czasPrj(p){try{const x=JSON.parse(ls('skan_projekty')||'[]').find(x=>x.p===p);return x?x.czas:'';}catch(e){return '';}}
@@ -165,37 +165,48 @@ function gm(c){const g=new Date(c);return d2(g.getHours())+':'+d2(g.getMinutes()
 /* PRACA BEZ INTERNETU: skan, ktory nie doszedl do serwera, czeka w telefonie (localStorage skan_offline) i wysyla sie sam */
 function offL(){try{return JSON.parse(ls('skan_offline')||'[]');}catch(e){return [];}}
 function offZ(L){ls('skan_offline',JSON.stringify(L));pokOff();}
-function pokOff(){const n=offL().length,o=$('off');o.hidden=!n;o.textContent='Czeka na wyslanie: '+n+(navigator.onLine===false?' - brak internetu, wysle sie samo':' - wysylam...');}
+function pokOff(){const L=offL(),n=L.length,o=$('off');o.hidden=!n||(navigator.onLine!==false&&!L.some(z=>z.off)&&n<3);o.textContent='Czeka na wyslanie: '+n+(navigator.onLine===false?' - brak internetu, wysle sie samo':' - wysylam...');}
 /* skan bez internetu: najpierw zasady w telefonie (te same co na serwerze); do kolejki tylko to, co cos zmienia */
 function doKolejki(p,t,wym){const czas=new Date().toISOString(),L=stanLok(p);
- const dodaj=()=>{const K=offL();K.push({p:p,tryb:tryb,t:t,kto:kto,wym:wym,czas:czas});offZ(K);};
- const kon=navigator.onLine===false?' (w telefonie - wysle sie po powrocie internetu)':' (w telefonie - wysylam)';
- if(!L){dodaj();msg('Zapisano w telefonie: '+t+kon);$('msg').className='cz';pik(true);hist(t,{msg:'zapisano w telefonie, czeka na wyslanie'});return;}
+ /* off = skan bez internetu (pomaranczowy komunikat); z internetem: odpowiedz od razu z telefonu, serwer zapisuje w tle (v14) */
+ const off=navigator.onLine===false||!L;
+ const dodaj=()=>{const K=offL();K.push({p:p,tryb:tryb,t:t,kto:kto,wym:wym,czas:czas,off:off});offZ(K);};
+ const kon=navigator.onLine===false?' (w telefonie - wysle sie po powrocie internetu)':(off?' (w telefonie - wysylam)':'');
+ if(!L){dodaj();msg('Zapisano w telefonie: '+t+kon);$('msg').className='cz';pik(true);hist(t,{msg:'zapisano w telefonie, czeka na wyslanie'},czas);return;}
  const r=skanLok(L.D.P,L.ST,tryb,t,kto,wym,czas);
  if(r.potwierdz)pot={t:t.toUpperCase(),czas:Date.now()};
- if(r.ok&&r.cofnij){dodaj();msg('✓ '+r.msg+kon);$('msg').className='cz';}else msg(r.ok?'✓ '+r.msg:r.msg,r.ok);
- pik(r.ok);hist(t,{msg:r.msg+(r.ok&&r.cofnij?' (w telefonie)':'')});pokLok();}
-let odrz=0;
+ if(r.ok&&r.cofnij){dodaj();msg('✓ '+r.msg+kon,true);if(off)$('msg').className='cz';}else msg(r.ok?'✓ '+r.msg:r.msg,r.ok);
+ pik(r.ok);hist(t,{msg:r.msg+(r.ok&&r.cofnij?(off?' (w telefonie)':' (zapisuje...)'):'')},r.ok&&r.cofnij?czas:'');pokLok();}
+let odrz=0,wOff=0;
 function wyslijOff(){if(zajety||navigator.onLine===false)return;const L=offL();if(!L.length)return;const z=L[0];zajety=true;pokOff();
  api({a:'skan',p:z.p,tryb:z.tryb,kod:z.t,kto:z.kto,wymus:z.wym?'1':'',czas:z.czas}).then(r=>{zajety=false;
   const M=offL();if(M.length&&M[0].czas===z.czas&&M[0].t===z.t)M.shift();offZ(M);
-  if(!r.ok)odrz++;hist(z.t+' ('+gm(z.czas)+', z telefonu)',r);
-  if(!M.length){if(odrz){msg('Wyslano skany z telefonu - ODRZUCONE: '+odrz+' (zobacz Ostatnie skany)',false);pik(false);}else msg('✓ Wyslano wszystkie skany z telefonu',true);odrz=0;odswiez();}
+  /* wpis w Ostatnich skanach zastapiony odpowiedzia serwera (z przyciskiem cofnij) */
+  const st=document.querySelector('#hist [data-h="'+z.czas+'"]'),nw=hist(z.off?z.t+' ('+gm(z.czas)+', z telefonu)':z.t,r,'',st);
+  if(z.off)wOff++;
+  if(!r.ok){if(z.off)odrz++;else{msg('SERWER ODRZUCIL: '+z.t+' - '+r.msg,false);pik(false);}}
+  if(!M.length){if(odrz){msg('Wyslano skany z telefonu - ODRZUCONE: '+odrz+' (zobacz Ostatnie skany)',false);pik(false);}else if(wOff)msg('✓ Wyslano wszystkie skany z telefonu',true);odrz=0;wOff=0;odswiez();}
   wyslijOff();wyslij();})
  .catch(()=>{zajety=false;pokOff();wyslij();});}
 window.addEventListener('online',()=>{pokOff();wyslijOff();odswiez();});window.addEventListener('offline',pokOff);
 setInterval(wyslijOff,20000);
-function hist(t,r){const d=document.createElement('div');const g=new Date();
+function hist(t,r,hid,zamiast){const d=document.createElement('div');const g=new Date();if(hid)d.dataset.h=hid;
  d.innerHTML='<span>'+String(g.getHours()).padStart(2,'0')+':'+String(g.getMinutes()).padStart(2,'0')+' '+esc(t)+' – '+esc(pl(r.msg))+'</span>';
  if(r.cofnij){const b=document.createElement('button');b.textContent='cofnij';b.onclick=()=>{b.disabled=true;
   api({a:'cofnij',p:$('prj').value,tryb:tryb,c:JSON.stringify(r.cofnij),kto:kto}).then(x=>{msg('Cofnięto: '+t,true);if(x.ok)pods(x.pods);b.remove();}).catch(()=>{b.disabled=false;msg('Blad polaczenia - nie cofnieto',false);pik(false);});fokus();};d.appendChild(b);}
- const h=$('hist');h.insertBefore(d,h.firstChild);while(h.children.length>15)h.lastChild.remove();}
+ if(zamiast){zamiast.replaceWith(d);return d;}const h=$('hist');h.insertBefore(d,h.firstChild);while(h.children.length>15)h.lastChild.remove();return d;}
 let pot=null;   /* odrzucony skan niezlozonej szafki - ten sam kod w ciagu 10 s = zaladuj */
-function wyslij(){if(zajety||!kolejka.length)return;const t=kolejka.shift(),p=$('prj').value;if(!p){msg('Najpierw wybierz projekt',false);pik(false);return;}
+function wyslij(){while(kolejka.length){const p=$('prj').value;if(!p){kolejka.length=0;msg('Najpierw wybierz projekt',false);pik(false);return;}
+ /* v14: dane projektu sa w telefonie -> odpowiedz od razu, serwer w tle (kolejka skan_offline, po kolei); kazdy skan zostaje zapamietany */
+ const D0=daneL(p),lok=navigator.onLine===false||offL().length>0||!!(D0&&D0.P);
+ if(!lok&&zajety)return;
+ const t=kolejka.shift();
  if(!kto)imie();
  const wym=!!(pot&&pot.t===t.toUpperCase()&&Date.now()-pot.czas<10000);pot=null;
- /* bez internetu albo starsze skany jeszcze czekaja (zachowac kolejnosc) -> do kolejki w telefonie */
- if(navigator.onLine===false||offL().length){doKolejki(p,t,wym);wyslijOff();wyslij();return;}
+ if(lok){doKolejki(p,t,wym);continue;}
+ wyslijSerw(p,t,wym);return;}
+ wyslijOff();}
+function wyslijSerw(p,t,wym){
  zajety=true;msg('... '+t);
  api({a:'skan',p:p,tryb:tryb,kod:t,kto:kto,wymus:wym?'1':''}).then(r=>{zajety=false;if(r.potwierdz)pot={t:t.toUpperCase(),czas:Date.now()};msg(r.ok?'✓ '+r.msg:r.msg,r.ok);pik(r.ok);if(r.pods)pods(r.pods);hist(t,r);
   /* zmiana zapisana na serwerze - dopisz ja do stanu w telefonie (gdyby zaraz zniknal internet) */
@@ -204,7 +215,7 @@ function wyslij(){if(zajety||!kolejka.length)return;const t=kolejka.shift(),p=$(
   .catch(e=>{zajety=false;doKolejki(p,t,wym);wyslij();});}
 function przyjmij(){const t=$('kod').value.trim();$('kod').value='';clearTimeout(tim);if(t){kolejka.push(t);wyslij();}}
 $('kod').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key==='Tab'){e.preventDefault();przyjmij();}});
-$('kod').addEventListener('input',()=>{clearTimeout(tim);const v=$('kod').value.trim().toUpperCase();if(/^(SZ-.+|E-[0-9A-Z]{6}|[0-9A-F]{9})$/.test(v))tim=setTimeout(przyjmij,400);});
+$('kod').addEventListener('input',()=>{clearTimeout(tim);const v=$('kod').value.trim().toUpperCase();if(/^(SZ-.+|E-[0-9A-Z]{6}|[0-9A-F]{9})$/.test(v))tim=setTimeout(przyjmij,150);});
 document.addEventListener('click',e=>{if(!['SELECT','BUTTON','INPUT'].includes(e.target.tagName))fokus();});
 $('klaw').onclick=()=>{const k=$('kod');const n=k.getAttribute('inputmode')==='none';k.setAttribute('inputmode',n?'text':'none');$('klaw').textContent=n?'Ukryj klawiature':'Klawiatura';k.blur();setTimeout(fokus,50);};
 $('zmk').onclick=()=>{imie(true);fokus();};$('odsw').onclick=()=>{zaladujProjekty();fokus();};

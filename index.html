@@ -56,10 +56,10 @@ button{cursor:pointer}button:active{transform:scale(.98)}
 <div class="opcje"><button id="klaw">&#9000; Klawiatura</button><button id="ekr"></button></div><div class="kto"><span id="kto"></span><button id="zmk">zmień imię</button></div></div>
 <div id="off" hidden></div>
 <div class="karta"><div id="pods"></div><div id="lista"></div></div>
-<div class="karta"><h2>Ostatnie skany</h2><div id="hist"></div></div><div class="karta" style="text-align:center"><div class="opcje" style="justify-content:center"><button id="bQr">&#9638; Kod QR – zainstaluj na innym urządzeniu</button></div><div id="qrBox" hidden style="margin-top:10px"><img src="qr.png" alt="kod QR" style="width:min(70vw,300px);image-rendering:pixelated"><div class="m">Zeskanuj aparatem drugiego telefonu lub tabletu, potem w przeglądarce: ⋮ → Dodaj do ekranu głównego.<br>Konto Google nie jest potrzebne.</div></div></div>
+<div class="karta"><h2>Ostatnie skany</h2><div id="hist"></div></div>
 </main><script>
 /* Aplikacja Skaner (GitHub Pages) - ta sama logika co strona /exec?a=skaner, serwer: Apps Script "Postep prac" (Code.gs v13) */
-const WERSJA='15';
+const WERSJA='16';
 const API='https://script.google.com/macros/s/AKfycbx3rfes4TPzaIz99m4GEu_xMnhfukPNU2eg1kH_BOdMscTk97c5U7d12KGwxyijdvUt/exec';
 function api(par){const u=API+'?'+Object.keys(par).map(k=>k+'='+encodeURIComponent(par[k]==null?'':par[k])).join('&');
  return fetch(u,{cache:'no-store'}).then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.json();});}
@@ -217,7 +217,6 @@ function przyjmij(){const t=$('kod').value.trim();$('kod').value='';clearTimeout
 $('kod').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key==='Tab'){e.preventDefault();przyjmij();}});
 $('kod').addEventListener('input',()=>{clearTimeout(tim);const v=$('kod').value.trim().toUpperCase();if(/^(SZ-.+|E-[0-9A-Z]{6}|[0-9A-F]{9})$/.test(v))tim=setTimeout(przyjmij,150);});
 document.addEventListener('click',e=>{if(!['SELECT','BUTTON','INPUT'].includes(e.target.tagName))fokus();});
-$('bQr').onclick=()=>{const q=$('qrBox');q.hidden=!q.hidden;$('bQr').textContent=q.hidden?'\u25A6 Kod QR – zainstaluj na innym urządzeniu':'Ukryj kod QR';if(!q.hidden)q.scrollIntoView({behavior:'smooth',block:'center'});};
 $('klaw').onclick=()=>{const k=$('kod');const n=k.getAttribute('inputmode')==='none';k.setAttribute('inputmode',n?'text':'none');$('klaw').textContent=n?'Ukryj klawiature':'Klawiatura';k.blur();setTimeout(fokus,50);};
 $('zmk').onclick=()=>{imie(true);fokus();};$('odsw').onclick=()=>{zaladujProjekty();fokus();};
 /* przycisk Model 3D: v11 (2026-12-09) - model otwiera sie w aplikacji (model.html, bez paska Google) i zostaje w telefonie (IndexedDB) */

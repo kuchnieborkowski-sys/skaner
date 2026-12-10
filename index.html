@@ -43,7 +43,11 @@ button{cursor:pointer}button:active{transform:scale(.98)}
 #hist div{font-size:13px;color:#555;display:flex;justify-content:space-between;gap:6px;padding:4px 0;border-bottom:1px solid #f2efea}
 #hist button{font-size:12px;padding:2px 8px}
 .m{font-size:12px;color:var(--szary)}
+/* v17: czuwanie - czarna plansza po 2 min bez skanu (OLED prawie nie bierze pradu), bez odswiezania w tle */
+#czuw{position:fixed;inset:0;background:#000;z-index:9999;display:flex;align-items:center;justify-content:center;color:#3a3a3a;font-size:30px;font-weight:600;letter-spacing:2px}
+#czuw[hidden]{display:none}
 </style></head><body>
+<div id="czuw" hidden>Skanuj</div>
 <header><img src="ikona-192.png" alt=""><h1>Warsztat<span>postęp prac i modele 3D</span></h1><small id="wer"></small></header>
 <main>
 <div class="karta"><h2>Projekt</h2>
@@ -59,7 +63,7 @@ button{cursor:pointer}button:active{transform:scale(.98)}
 <div class="karta"><h2>Ostatnie skany</h2><div id="hist"></div></div>
 </main><script>
 /* Aplikacja Skaner (GitHub Pages) - ta sama logika co strona /exec?a=skaner, serwer: Apps Script "Postep prac" (Code.gs v13) */
-const WERSJA='16';
+const WERSJA='17';
 const API='https://script.google.com/macros/s/AKfycbx3rfes4TPzaIz99m4GEu_xMnhfukPNU2eg1kH_BOdMscTk97c5U7d12KGwxyijdvUt/exec';
 function api(par){const u=API+'?'+Object.keys(par).map(k=>k+'='+encodeURIComponent(par[k]==null?'':par[k])).join('&');
  return fetch(u,{cache:'no-store'}).then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.json();});}
@@ -252,6 +256,16 @@ let WL=null,ekr=ls('skan_ekran')!=='0';async function czuwaj(){try{if(ekr&&navig
 function pokEkr(){const b=$('ekr');b.textContent=ekr?'Ekran: nie gaśnie':'Ekran: gaśnie';b.style.background=ekr?'#8a5a2b':'';b.style.color=ekr?'#fff':'';}
 $('ekr').onclick=async()=>{ekr=!ekr;ls('skan_ekran',ekr?'1':'0');if(!ekr&&WL){try{await WL.release();}catch(e){}WL=null;}await czuwaj();fokus();};
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){czuwaj();odswiez();fokus();}});
-imie();czuwaj();document.addEventListener('click',czuwaj);setInterval(odswiez,60000);fokus();
+/* v17 (2026-12-10): czuwanie po 2 min bez skanu/dotyku - czarna plansza "Skanuj", bez odswiezania co 60 s.
+   Skan (klawisze z czytnika trafiaja do pola #kod pod plansza) albo dotkniecie = pobudka + odswiezenie stanu. */
+const CZUW_MS=120000;let ostatnio=Date.now(),spi=false;
+function obudz(){ostatnio=Date.now();if(!spi)return;spi=false;$('czuw').hidden=true;odswiez();}
+function usnij(){if(spi)return;spi=true;$('czuw').hidden=false;fokus();}
+['keydown','input'].forEach(ev=>document.addEventListener(ev,obudz,true));
+/* dotkniecie: plansza znika dopiero na "click" planszy - zeby palec nie trafil w przycisk pod nia */
+['pointerdown','touchstart'].forEach(ev=>document.addEventListener(ev,()=>{if(!spi)ostatnio=Date.now();},true));
+$('czuw').addEventListener('click',e=>{e.preventDefault();e.stopPropagation();obudz();fokus();});
+setInterval(()=>{if(!spi&&document.visibilityState==='visible'&&Date.now()-ostatnio>CZUW_MS)usnij();},10000);
+imie();czuwaj();document.addEventListener('click',czuwaj);setInterval(()=>{if(!spi)odswiez();},60000);fokus();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script></body></html>

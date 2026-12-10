@@ -1,8 +1,8 @@
 // Skaner - pliki aplikacji w pamieci telefonu, nowsza wersja pobierana w tle.
 // Przy kazdej zmianie zwieksz numer (tu i WERSJA w index.html). Zapytania do serwera (Apps Script) nie sa przechwytywane.
-const WERSJA = 'skaner-v14';
+const WERSJA = 'skaner-v15';
 // v3: strona (index.html) najpierw z sieci (nowa wersja od razu), z pamieci tylko bez internetu
-const PLIKI = ['./', 'index.html', 'model.html', 'manifest.json', 'ikona-192.png', 'ikona-512.png', 'ikona-maskable-512.png'];
+const PLIKI = ['./', 'index.html', 'model.html', 'manifest.json', 'ikona-192.png', 'ikona-512.png', 'ikona-maskable-512.png', 'qr.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(WERSJA)

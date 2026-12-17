@@ -25,9 +25,21 @@ async function pobierzHtml(roz){const r=await fetch(API+'?a=mhtml&p='+encodeURIC
  const rd=r.body.getReader(),cz=[];let n=0;for(;;){const {done,value}=await rd.read();if(done)break;cz.push(value);n+=value.length;pas(Math.min(1,n/roz));st('Pobieranie modelu… '+(n/1048576).toFixed(1)+' / '+(roz/1048576).toFixed(1)+' MB');}
  const b=new Uint8Array(n);let o=0;for(const c of cz){b.set(c,o);o+=c.length;}return new TextDecoder('utf-8').decode(b);}
 function pokaz(html){document.open();document.write(html);document.close();}
+/* v19 (2026-12-17, uzytkownik: "troche wolno sprawdza, czy sa nowe pliki"): model z telefonu otwiera sie od razu,
+   serwer (2-3 s) sprawdzany w tle; nowsza wersja na Dysku = pasek u gory „dotknij, aby pobrac” (model.html?nowa=1) */
+function pasek(t,klik){const d=document.createElement('div');d.textContent=t;
+ d.style.cssText='position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:2147483647;background:#8a5a2b;color:#fff;font:600 15px system-ui,sans-serif;padding:10px 16px;border-radius:10px;box-shadow:0 2px 10px rgba(0,0,0,.35);cursor:pointer;max-width:90vw;text-align:center';
+ d.onclick=klik||(()=>d.remove());(document.body||document.documentElement).appendChild(d);}
+async function wTle(m){try{
+ const i=await (await fetch(API+'?a=minfo&p='+encodeURIComponent(p),{cache:'no-store'})).json();
+ if(i.ok&&!i.jest){await usun();pasek('Ten model usunięto z Dysku Google – to ostatnia kopia z telefonu (dotknij, aby zamknąć)');return;}
+ if(i.ok&&i.czas!==m.czas)pasek('Jest nowsza wersja modelu – dotknij, aby pobrać',()=>{location.href='model.html?p='+encodeURIComponent(p)+'&nowa=1';});
+}catch(e){}}
 (async()=>{
  if(!p){st('Brak projektu');return;}
  let m=await czytaj();
+ const nowa=new URLSearchParams(location.search).get('nowa')==='1';
+ if(m&&!nowa&&navigator.onLine!==false){m.otw=Date.now();await zapisz(m);const mm=m;pokaz(m.html);wTle(mm);return;}
  if(navigator.onLine!==false){
   try{st('Sprawdzanie wersji…');
    const i=await (await fetch(API+'?a=minfo&p='+encodeURIComponent(p),{cache:'no-store'})).json();

@@ -29,7 +29,13 @@ function pokaz(html){document.open();document.write(html);document.close();
  addEventListener('pageshow',e=>{if(e.persisted)location.reload();});powrot();}
 /* v22 (2026-12-22, uzytkownik: z modelu nie bylo jak wrocic do wyboru innego): przycisk na poczatku paska modelu,
    dokladany tutaj, wiec dziala tez w modelach juz zapisanych w telefonie i na Dysku */
-function powrot(){const b=document.createElement('button');b.id='bModele';b.type='button';b.textContent='← Modele';b.title='Wróć do Warsztatu i wybierz inny model';
+function powrot(){
+ /* v23 (2026-12-22, uzytkownik: przeszkadza "..." na telefonie): bez "...", "Zamknij fronty" zawsze widoczne,
+    a z pary Ukryj/Pokaz fronty widac tylko ten, ktory cos zrobi; panel postepu zawsze pod paskiem */
+ const cs=document.createElement('style');cs.textContent='@media (max-width:700px){#pasek #lewe #bWiecej,#pasek #lewe #bU.akt,#pasek #lewe #bP.akt{display:none}#pasek #lewe.krotko #bZ{display:inline-block}}';document.head.appendChild(cs);
+ const pk=document.getElementById('pasek'),pn=document.getElementById('pPan');
+ if(pk&&pn&&window.ResizeObserver)new ResizeObserver(()=>{if(matchMedia('(max-width:700px)').matches)pn.style.top=(pk.getBoundingClientRect().bottom+8)+'px';}).observe(pk);
+ const b=document.createElement('button');b.id='bModele';b.type='button';b.textContent='← Modele';b.title='Wróć do Warsztatu i wybierz inny model';
  b.onclick=()=>location.replace('index.html');
  const l=document.querySelector('#pasek #lewe')||document.getElementById('pasek');
  if(l)l.insertBefore(b,l.firstChild);

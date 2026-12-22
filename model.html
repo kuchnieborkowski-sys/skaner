@@ -26,7 +26,14 @@ async function pobierzHtml(roz){const r=await fetch(API+'?a=mhtml&p='+encodeURIC
  const b=new Uint8Array(n);let o=0;for(const c of cz){b.set(c,o);o+=c.length;}return new TextDecoder('utf-8').decode(b);}
 function pokaz(html){document.open();document.write(html);document.close();
  /* document.open kasuje nasluchiwanie - dopisac ponownie (wstecz do strony z pamieci przegladarki = przeladowanie) */
- addEventListener('pageshow',e=>{if(e.persisted)location.reload();});}
+ addEventListener('pageshow',e=>{if(e.persisted)location.reload();});powrot();}
+/* v22 (2026-12-22, uzytkownik: z modelu nie bylo jak wrocic do wyboru innego): przycisk na poczatku paska modelu,
+   dokladany tutaj, wiec dziala tez w modelach juz zapisanych w telefonie i na Dysku */
+function powrot(){const b=document.createElement('button');b.id='bModele';b.type='button';b.textContent='← Modele';b.title='Wróć do Warsztatu i wybierz inny model';
+ b.onclick=()=>location.replace('index.html');
+ const l=document.querySelector('#pasek #lewe')||document.getElementById('pasek');
+ if(l)l.insertBefore(b,l.firstChild);
+ else{b.style.cssText='position:fixed;left:8px;top:8px;z-index:2147483646;padding:8px 12px';(document.body||document.documentElement).appendChild(b);}}
 /* v19 (2026-12-17, uzytkownik: "troche wolno sprawdza, czy sa nowe pliki"): model z telefonu otwiera sie od razu,
    serwer (2-3 s) sprawdzany w tle; nowsza wersja na Dysku = pasek u gory „dotknij, aby pobrac” (model.html?nowa=1) */
 function pasek(t,klik){const d=document.createElement('div');d.textContent=t;

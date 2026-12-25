@@ -46,6 +46,12 @@ button{cursor:pointer}button:active{transform:scale(.98)}
 /* v17: czuwanie - czarna plansza po 2 min bez skanu (OLED prawie nie bierze pradu), bez odswiezania w tle */
 #czuw{position:fixed;inset:0;background:#000;z-index:9999;display:flex;align-items:center;justify-content:center;color:#3a3a3a;font-size:30px;font-weight:600;letter-spacing:2px}
 #czuw[hidden]{display:none}
+/* v24 (2026-12-25): kody do ustawienia czytnika Zebra - otwierane malym napisem na dole, bo rzadko potrzebne */
+#ustO{display:block;margin:14px auto 0;border:0;background:none;color:#a89a89;font-size:12px;padding:8px}
+#ust{position:fixed;inset:0;background:#fff;z-index:9000;overflow:auto;padding:calc(12px + env(safe-area-inset-top)) 0 20px;text-align:center}#ust[hidden]{display:none}
+#ust .g{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:0 12px;text-align:left}#ust .g b{font-size:17px}
+#ust .z{display:flex;gap:6px;justify-content:center;padding:14px 12px 0}#ust .z button{flex:1;max-width:190px;font-size:14px;font-weight:600;padding:10px 4px}#ust .z .akt{background:var(--nieb);color:#fff;border-color:var(--nieb)}
+#ustT{max-width:560px;margin:16px auto 0;padding:0 14px;font-size:16px;line-height:1.45}#ustK{margin:26px 0;line-height:0}
 </style></head><body>
 <div id="czuw" hidden>Skanuj</div>
 <header><img src="ikona-192.png" alt=""><h1>Warsztat<span>postęp prac i modele 3D</span></h1><small id="wer"></small></header>
@@ -61,9 +67,13 @@ button{cursor:pointer}button:active{transform:scale(.98)}
 <div id="off" hidden></div>
 <div class="karta"><div id="pods"></div><div id="lista"></div></div>
 <div class="karta"><h2>Ostatnie skany</h2><div id="hist"></div></div>
-</main><script>
+<button id="ustO">Ustaw skaner</button>
+</main>
+<div id="ust" hidden><div class="g"><b>Ustaw skaner Zebra DS2278</b><button id="ustZ">Zamknij</button></div>
+<div class="z"><button data-u="BT">1. Połącz</button><button data-u="ENTER">2. Enter</button><button data-u="FABR">Od nowa</button></div>
+<div id="ustK"></div><div id="ustT"></div></div><script>
 /* Aplikacja Skaner (GitHub Pages) - ta sama logika co strona /exec?a=skaner, serwer: Apps Script "Postep prac" (Code.gs v13) */
-const WERSJA='23';
+const WERSJA='24';
 const API='https://script.google.com/macros/s/AKfycbx3rfes4TPzaIz99m4GEu_xMnhfukPNU2eg1kH_BOdMscTk97c5U7d12KGwxyijdvUt/exec';
 function api(par){const u=API+'?'+Object.keys(par).map(k=>k+'='+encodeURIComponent(par[k]==null?'':par[k])).join('&');
  return fetch(u,{cache:'no-store'}).then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.json();});}
@@ -92,7 +102,7 @@ $('lista').addEventListener('click',e=>{const d=e.target.closest('.sz');if(!d)re
  if(!confirm(n+': '+(tryb==='zl'?'oznaczyc jako ZLOZONA?':'oznaczyc jako ZALADOWANA?')))return;
  const t='SZ-'+n;pot={t:t.toUpperCase(),czas:Date.now()};kolejka.push(t);wyslij();});
 function ustTryb(t){tryb=t;ls('skan_tryb',t);$('tZl').classList.toggle('akt',t==='zl');$('tZal').classList.toggle('akt',t==='zal');$('tFr').classList.toggle('akt',t==='fr');odswiez();fokus();}
-function fokus(){$('kod').focus();}
+function fokus(){if(!$('ust').hidden)return;$('kod').focus();}
 /* ===== ZASADY - kopia funkcji serwera (Code.gs: szafki_, podsumowanie_, skan) - lista liczona w telefonie, takze bez internetu ===== */
 const norm_=s=>String(s).toUpperCase().replace(/[^0-9A-Z]/g,''),wl_=v=>!!v&&v[0]==='1';
 function szafki_(P,ST){const g=(t,k)=>ST[t+'\t'+k];const S=P.sz.map(z=>({n:z[0],skl:!!z[1],pl:0,ng:0,br:0}));
@@ -269,12 +279,28 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
    Skan (klawisze z czytnika trafiaja do pola #kod pod plansza) albo dotkniecie = pobudka + odswiezenie stanu. */
 const CZUW_MS=120000;let ostatnio=Date.now(),spi=false;
 function obudz(){ostatnio=Date.now();if(!spi)return;spi=false;$('czuw').hidden=true;odswiez();}
-function usnij(){if(spi)return;spi=true;$('czuw').hidden=false;fokus();}
+function usnij(){if(spi||!$('ust').hidden)return;spi=true;$('czuw').hidden=false;fokus();}
 ['keydown','input'].forEach(ev=>document.addEventListener(ev,obudz,true));
 /* dotkniecie: plansza znika dopiero na "click" planszy - zeby palec nie trafil w przycisk pod nia */
 ['pointerdown','touchstart'].forEach(ev=>document.addEventListener(ev,()=>{if(!spi)ostatnio=Date.now();},true));
 $('czuw').addEventListener('click',e=>{e.preventDefault();e.stopPropagation();obudz();fokus();});
 setInterval(()=>{if(!spi&&document.visibilityState==='visible'&&Date.now()-ostatnio>CZUW_MS)usnij();},10000);
 imie();czuwaj();document.addEventListener('click',czuwaj);setInterval(()=>{if(!spi)odswiez();},60000);fokus();
+/* v24: USTAW SKANER - kody z "DS2278 Quick Start Guide" (str. 10-11), szerokosci paskow i przerw w modulach (Code 128 z FNC3, sumy kontrolne sprawdzone);
+   rysowane w pelnych pikselach ekranu, po jednym, zeby czytnik nie zlapal sasiedniego */
+const USTK={"FABR": "2112141143113211222232114113112331112", "ENTER": "2112141143111133212231122131131231222231122232111231221232211231221231223121312131131231222231123112221231221232211231221231221123131311231231221321131311231231221232211232212331112", "BT": "2112141143111133211231221232213121311323111232211232211341112331112"};
+const USTT={BT:'<b>Połączenie z tym tabletem lub telefonem</b><br>Zeskanuj kod. Potem wejdź w ustawienia tabletu: Bluetooth, i wybierz z listy skaner (DS2278).',
+ ENTER:'<b>Enter po każdym skanie</b><br>Zeskanuj kod raz. Aplikacja będzie od razu przyjmować każdy skan.',
+ FABR:'<b>Ustawienia fabryczne</b><br>Tylko gdy skaner nie chce działać. Kasuje jego ustawienia, więc potem zeskanuj jeszcze raz kody 1 i 2.'};
+let ustW='BT';
+function ustRys(w){ustW=w;const d=window.devicePixelRatio||1,s=USTK[w],n=[...s].reduce((a,c)=>a+ +c,0),sz=document.documentElement.clientWidth;
+ const px=Math.max(1,Math.min(Math.floor(sz*d/(n+20)),Math.round(3*d)))/d,h=130;let x=0,r='';[...s].forEach((c,i)=>{if(i%2===0)r+='<rect x="'+x+'" width="'+c+'" height="1"/>';x+= +c;});
+ $('ustK').innerHTML='<svg width="'+n*px+'" height="'+h+'" viewBox="0 0 '+n+' 1" preserveAspectRatio="none" shape-rendering="crispEdges">'+r+'</svg>';
+ $('ustT').innerHTML=USTT[w]+'<br><br><span class="m">Kod nie wchodzi? Daj pełną jasność ekranu'+(px*d<2.5||px<1.5?' i obróć ekran poziomo':'')+'.</span>';
+ document.querySelectorAll('#ust [data-u]').forEach(b=>b.classList.toggle('akt',b.dataset.u===w));}
+$('ustO').onclick=()=>{$('ust').hidden=false;$('kod').blur();ustRys('BT');};
+$('ustZ').onclick=()=>{$('ust').hidden=true;ostatnio=Date.now();fokus();};
+document.querySelectorAll('#ust [data-u]').forEach(b=>b.onclick=()=>ustRys(b.dataset.u));
+window.addEventListener('resize',()=>{if(!$('ust').hidden)ustRys(ustW);});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script></body></html>

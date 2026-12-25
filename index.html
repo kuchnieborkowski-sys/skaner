@@ -71,9 +71,9 @@ button{cursor:pointer}button:active{transform:scale(.98)}
 </main>
 <div id="ust" hidden><div class="g"><b>Ustaw skaner Zebra DS2278</b><button id="ustZ">Zamknij</button></div>
 <div class="z"><button data-u="BT">1. Połącz</button><button data-u="ENTER">2. Enter</button><button data-u="FABR">Od nowa</button></div>
-<div id="ustK"></div><div id="ustT"></div></div><script>
+<div id="ustK"></div><div id="ustT"></div></div><script src="haslo.js"></script><script>
 /* Aplikacja Skaner (GitHub Pages) - ta sama logika co strona /exec?a=skaner, serwer: Apps Script "Postep prac" (Code.gs v13) */
-const WERSJA='24';
+const WERSJA='25';
 const API='https://script.google.com/macros/s/AKfycbx3rfes4TPzaIz99m4GEu_xMnhfukPNU2eg1kH_BOdMscTk97c5U7d12KGwxyijdvUt/exec';
 function api(par){const u=API+'?'+Object.keys(par).map(k=>k+'='+encodeURIComponent(par[k]==null?'':par[k])).join('&');
  return fetch(u,{cache:'no-store'}).then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.json();});}
@@ -250,7 +250,7 @@ function zaladujProjekty(){msg('Laduje projekty...');
  /* v20 (uzytkownik: "rozwija sie lista i gasnie"): lista przebudowywana tylko, gdy projekty sie zmienily, i nie w trakcie wybierania */
  const opisL=L=>JSON.stringify((L||[]).map(x=>[x.p,x.opis]));let L0=[];
  try{L0=JSON.parse(ls('skan_projekty')||'[]');if(L0.length){pokProjekty(L0,false);msg('Sprawdzam nowe projekty...');}}catch(e){}
- api({a:'projekty'}).then(r=>{const L=r.lista||[];ls('skan_projekty',JSON.stringify(L));
+ api({a:'projekty'}).then(r=>{if(!r.ok||!Array.isArray(r.lista))throw new Error('zla odpowiedz');const L=r.lista;ls('skan_projekty',JSON.stringify(L));
   if(!L0.length||opisL(L)!==opisL(L0)){const s=$('prj'),pok=()=>pokProjekty(L,false);
    if(document.activeElement===s)s.addEventListener('blur',()=>setTimeout(pok,0),{once:true});else pok();}
   else if(/Sprawdzam nowe projekty/.test($('msg').textContent))msg($('prj').value?'Skanuj':'Wybierz projekt i skanuj');
